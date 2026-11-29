@@ -530,3 +530,4 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-11-29,fx_bcra,200,6,6,0,0,,0
 2026-11-29,correo_tarifas,,350,350,0,0,,0
 2026-11-29,casa,,6,5,0,0,fallaron: energia,0
+2026-11-29,ml,200,0,0,0,0,"token válido pero 0 publicaciones (296 productos encontrados; items: HTTP 403 ×296 ({""blocked_by"":""PolicyAgent"",""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES"",""status"":403,""message"":""At least one policy returned UNAUTHORIZED.""}))",0
