@@ -30,7 +30,7 @@ PRESTASHOP = {"presta_motoracing": "https://motoracing.com.ar"}
 TERMINOS_ODOO = ("elaion", "extravida", "helix", "rimula", "quartz", "castrol", "mobil")
 PRESTA_CATEGORIA = "/20-lubricantes"
 TERMINOS_WOO = ("aceite", "lubricante")
-MAYORISTAS = {"shopify_datri", "tn_olafil", "woo_ceridono", "tn_comprarmarket", "grok_enausa"}  # precio por caja/tambor, IVA no verificado: /api/indice los excluye (grok_enausa: distribuidor, relevamiento 2026-11-04 `mayorista_distribuidor`)
+MAYORISTAS = {"shopify_datri", "tn_olafil", "woo_ceridono", "tn_comprarmarket", "grok_enausa", "web_enausa"}  # precio por caja/tambor, IVA no verificado: /api/indice los excluye (grok_enausa: distribuidor, relevamiento 2026-11-04 `mayorista_distribuidor`)
 
 # product_type de D'Atri que son lubricantes de motor, transmisión o industriales (el resto es repuesto).
 TIPOS_DATRI = {"LUBRICANTES", "LUBRICANTE", "SINTÉTICO", "SEMISINTÉTICO", "MINERAL", "MULTIGRADO", "MONOGRADO"}
