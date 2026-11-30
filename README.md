@@ -4,19 +4,19 @@ Precios de lubricantes en Argentina (YPF y competencia) en el tiempo, con equiva
 
 ## Levantar local
 ```
-LUB_CLAVE=miclave python server.py
+python server.py                                   # sin seed/usuarios.csv nadie entra
+python server.py usuario ADMIN admin               # crea o cambia un usuario (pide la contraseña)
 ```
-Escucha solo en 127.0.0.1:8000 (con `RENDER` definida, en 0.0.0.0). Visor en `/`, sin clave: la lectura (visor y todos los GET de `/api/*`) es abierta; solo la carga de Grok (`POST /api/cargar`) pide clave. Las respuestas llevan `X-Robots-Tag: noindex, nofollow` y `/robots.txt` da `Disallow: /`.
+Escucha solo en 127.0.0.1:8000 (con `RENDER` definida, en 0.0.0.0). Visor en `/` con usuario y contraseña (`seed/usuarios.csv`, roles `admin` y `usuario`; `LUB_SESION_SECRETO` para que las sesiones sobrevivan a un reinicio): el visor y la API piden sesión; abiertos `/api/bi/*`, `/api/bajada.zip` y `/salud`. Fuentes, Cargar y Cobertura (y `POST /api/cargar`) son solo del rol admin. Las respuestas llevan `X-Robots-Tag: noindex, nofollow` y `/robots.txt` da `Disallow: /`.
 
 ## Consumir la API
 ```python
-import pandas as pd, requests
-H = {}  # lectura abierta; un X-API-Key viejo se ignora
-base = "http://127.0.0.1:8000"
-obs = pd.DataFrame(requests.get(f"{base}/api/obs?mes=2026-11", headers=H).json())
-ultimo = pd.read_csv(f"{base}/api/ultimo?formato=csv", storage_options=H)
+import pandas as pd
+base = "http://127.0.0.1:8000"   # /api/bi/* es abierto (CSV con BOM); el resto de /api/* pide la cookie de sesión
+precios = pd.read_csv(f"{base}/api/bi/precios?desde=2026-11-01")
+indice = pd.read_csv(f"{base}/api/bi/indice")
 ```
-La lectura no pide clave; la de carga va siempre en el header, nunca en la URL. Rutas en `CLAUDE.md`. Para un agente de IA que vigile sobreprecios: `/api/producto?producto_id=<id>` (ver `docs/agente-sobreprecios.md`). `/api/indice` excluye las fuentes mayoristas (D'Atri); `?mayoristas=1` las incluye. three.js va vendorizado en `site/vendor/` (solo para el modo presentación, carga on-demand). `/api/vitrina` compara cada producto YPF con sus equivalentes (precio por litro promedio, más barato, foto). Solo se recolecta lo relacionado con YPF (sus productos y los equivalentes del seed): `/api/sin_match` queda vacía por diseño.
+Las rutas de `/api/bi/*` no piden sesión; el resto sí (cookie de `POST /login`). Nunca una clave en la URL. Rutas en `CLAUDE.md`. Para un agente de IA que vigile sobreprecios: `/api/producto?producto_id=<id>` (ver `docs/agente-sobreprecios.md`). `/api/indice` excluye las fuentes mayoristas (D'Atri); `?mayoristas=1` las incluye. three.js va vendorizado en `site/vendor/` (solo para el modo presentación, carga on-demand). `/api/vitrina` compara cada producto YPF con sus equivalentes (precio por litro promedio, más barato, foto). Solo se recolecta lo relacionado con YPF (sus productos y los equivalentes del seed): `/api/sin_match` queda vacía por diseño.
 
 ## Mercado
 `python macro.py series` (diaria, en la Action) baja series de datos.gob.ar (INDEC, SE, BCRA) a `data/macro/series.csv`; `python macro.py energia` (cuando la SE publica algo nuevo, desde casa vía `tools/recolector_casa.py`; guía del celular en `docs/celular.md`, que también explica cómo el celu sirve la página con Cloudflare Tunnel; `/salud` informa el commit servido y el último dato) lee en streaming el CSV de ventas de la Secretaría de Energía (770 MB) y deja `data/macro/energia.csv`. `/api/mercado` da share por empresa, actividad e indicadores compuestos; `/api/macro?ids=` las series largas. Detalle en `CLAUDE.md`.
@@ -27,7 +27,7 @@ Una Task diaria de SuperGrok devuelve un CSV que se pega en la pestaña **Cargar
 ## Render (Web Service free)
 - Start command: `python server.py` (Build: nada que instalar).
 - Health check path: `/salud`.
-- Env: `LUB_CLAVE` (opcional: ya no hace falta para leer; con ella la carga también se acepta con la principal; sin ninguna de las dos claves la carga queda cerrada) y `PYTHON_VERSION=3.12.10`. Para la carga de Grok: `LUB_CARGA_CLAVE` y `GH_CARGA_TOKEN` (fine-grained PAT solo de este repo, Contents: read and write); `GH_REPO` opcional.
+- Env: `LUB_SESION_SECRETO` (secreto largo y aleatorio para firmar las cookies de sesión; sin él se sortea uno por arranque) y `PYTHON_VERSION=3.12.10`. Los usuarios salen de `seed/usuarios.csv` del repo. Para la carga de Grok: `GH_CARGA_TOKEN` (fine-grained PAT solo de este repo, Contents: read and write); `GH_REPO` opcional.
 - Cada push de `data/` redeploya.
 
 ## Activar Mercado Libre

@@ -12,5 +12,5 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
-      - key: LUB_CLAVE
-        sync: false        # opcional desde 2026-11-19 (lectura abierta); solo habilita la carga con la clave principal
+      - key: LUB_SESION_SECRETO
+        sync: false        # firma las cookies de sesión (login con seed/usuarios.csv); sin él se sortea uno por arranque y cada deploy cierra las sesiones

@@ -1,6 +1,6 @@
 # Power BI: precios observados en modelo estrella
 
-El server publica ocho tablas en CSV (UTF-8 con BOM, así Power BI y Excel leen los acentos, coma como separador y punto decimal) para cruzar los precios observados con datos internos de YPF. **La lectura es abierta: no hay clave**, ni en la URL ni en un header (un `X-API-Key` o Basic Auth que llegue se ignora). Solo la carga de Grok (`POST /api/cargar`) pide clave.
+El server publica ocho tablas en CSV (UTF-8 con BOM, así Power BI y Excel leen los acentos, coma como separador y punto decimal) para cruzar los precios observados con datos internos de YPF. **`/api/bi/*` sigue abierto: no hay clave ni sesión**, ni en la URL ni en un header (un `X-API-Key` o Basic Auth que llegue se ignora). El login con usuario y contraseña (2026-11-30) protege el visor y el resto de la API, pero no estas rutas: Power BI no cambia nada.
 
 Host principal: **`https://lubricantes.fln-data-analysis.com`** (el celular con Cloudflare Tunnel). Respaldo: `https://lubricantes-ypf.onrender.com` (Render free duerme: la primera llamada puede tardar un minuto). Mismas rutas en los dos.
 
