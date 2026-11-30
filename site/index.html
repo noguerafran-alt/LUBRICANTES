@@ -484,13 +484,13 @@ th.n { text-align: right; }
 .mk-amp svg, .graf .mk-amp svg { width: 16px; height: 16px; }
 .mk-ind .mk-amp { position: absolute; top: 6px; right: 6px; }
 .graf-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-#dl, #ix-dl { padding: 0; border: 1px solid var(--borde-ctl); border-radius: 10px; background: var(--panel); color: var(--tx); width: min(1000px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); overflow: auto; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
-#dl::backdrop, #ix-dl::backdrop { background: rgba(10, 20, 35, .6); }
-body:has(#dl[open]), body:has(#ix-dl[open]) { overflow: hidden; }
+#dl, #ix-dl, #pv-dl { padding: 0; border: 1px solid var(--borde-ctl); border-radius: 10px; background: var(--panel); color: var(--tx); width: min(1000px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); overflow: auto; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+#dl::backdrop, #ix-dl::backdrop, #pv-dl::backdrop { background: rgba(10, 20, 35, .6); }
+body:has(#dl[open]), body:has(#ix-dl[open]), body:has(#pv-dl[open]) { overflow: hidden; }
 .dl-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 12px 16px 8px; border-bottom: 1px solid var(--borde); }
 .dl-cab h2 { font-size: 17px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
-#dl-x, #ix-x { flex: none; width: 40px; height: 40px; border: 1px solid var(--borde-ctl); border-radius: 50%; background: var(--panel); color: var(--tx); font-size: 16px; cursor: pointer; }
-#dl-x:hover, #ix-x:hover { border-color: var(--acento); color: var(--acento); }
+#dl-x, #ix-x, #pv-x { flex: none; width: 40px; height: 40px; border: 1px solid var(--borde-ctl); border-radius: 50%; background: var(--panel); color: var(--tx); font-size: 16px; cursor: pointer; }
+#dl-x:hover, #ix-x:hover, #pv-x:hover { border-color: var(--acento); color: var(--acento); }
 .dl-in { padding: 8px 16px 16px; min-width: 0; }
 .dl-ctl { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 4px 0 8px; }
 .dl-rangos { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -506,7 +506,16 @@ body:has(#dl[open]), body:has(#ix-dl[open]) { overflow: hidden; }
 .dl-ley { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin: 6px 0; }
 .dl-ley i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 4px; }
 .dl-ley i.pt { background: repeating-linear-gradient(90deg, var(--acento) 0 3px, transparent 3px 6px); }
-#dl-svg svg { height: auto; }
+#dl-svg svg, #pv-svg svg { height: auto; }
+.pv-card { cursor: pointer; } .pv-card:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+#pv-cuerpo h3 { margin: 16px 0 4px; font-size: 15px; }
+#pv-cuerpo .pvd-res { font-size: 15px; font-weight: 600; margin: 6px 0; }
+#pv-cuerpo .pvd-kpis { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 6px 0; font-size: 12px; color: var(--mut); }
+#pv-cuerpo .pvd-kpis b { display: block; font-size: 17px; color: var(--tx); font-variant-numeric: tabular-nums; }
+#pv-cuerpo tr.pvd-ypf td { font-weight: 700; background: color-mix(in srgb, var(--ypf) 9%, transparent); }
+#pv-cuerpo .pvd-barra { display: inline-block; height: 8px; background: var(--ypf); border-radius: 2px; vertical-align: middle; margin-left: 6px; }
+#pv-cuerpo .tabla table { font-size: 13px; }
+#pv-cuerpo .tabla td:first-child { white-space: normal; min-width: 9em; }
 .dl-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 8px 0 12px; }
 .dl-stats > div { border: 1px solid var(--borde); border-radius: 6px; padding: 6px 10px; min-width: 0; }
 .dl-stats dt { font-size: 12px; color: var(--mut); }
@@ -516,7 +525,7 @@ body:has(#dl[open]), body:has(#ix-dl[open]) { overflow: hidden; }
 .dl-pie { font-size: 12px; color: var(--mut); border-top: 1px solid var(--borde); margin-top: 10px; padding-top: 8px; overflow-wrap: anywhere; }
 .dl-pie a { margin-right: 10px; }
 .dl-csv { display: inline-block; font-size: 13px; min-height: 40px; line-height: 40px; padding: 0 14px; border: 1px solid var(--acento); border-radius: 6px; font-weight: 600; text-decoration: none; }
-@media (max-width: 640px) { #dl { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; } .dl-cab { padding: 10px 12px 6px; } .dl-in { padding: 6px 12px 14px; } }
+@media (max-width: 640px) { #dl, #pv-dl { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; } .dl-cab { padding: 10px 12px 6px; } .dl-in { padding: 6px 12px 14px; } }
 .mk-comp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .mk-comp .graf { margin: 0; padding: 10px 12px; min-width: 0; }
 .mk-comp .graf > .nota { font-size: 12px; margin: 0 0 4px; }
@@ -867,6 +876,12 @@ obs = pd.read_csv("<span class="origen"></span>/api/bi/precios?desde=2026-11-01"
 <dialog id="ix-dl" aria-labelledby="ix-tit">
   <div class="dl-cab"><h2 id="ix-tit"></h2><button type="button" id="ix-x" aria-label="Cerrar el detalle del índice">✕</button></div>
   <div class="dl-in" id="ix-cuerpo"></div>
+</dialog>
+<dialog id="pv-dl" aria-labelledby="pv-tit">
+  <div class="dl-cab"><h2 id="pv-tit"></h2><button type="button" id="pv-x" aria-label="Cerrar el detalle de la provincia">✕</button></div>
+  <div class="dl-in" id="pv-cuerpo"></div>
+  <div id="pv-tip" class="mk-tipbox" role="tooltip" hidden></div>
+  <p class="sr" id="pv-vivo" aria-live="polite" aria-atomic="true"></p>
 </dialog>
 <dialog id="dl" aria-labelledby="dl-tit">
   <div class="dl-cab"><h2 id="dl-tit"></h2><button type="button" id="dl-x" aria-label="Cerrar el gráfico ampliado">✕</button></div>
@@ -2790,7 +2805,7 @@ async function pvPedir() {
   const caja = $("#mk-v-in");
   if (!caja) return;
   pvGuardar();
-  const ruta = pvQuery(), mio = PV.pedido = {};
+  const ruta = pvQuery(), mio = PV.pedido = {}, cn = [...PV.canales];
   caja.setAttribute("aria-busy", "true");
   let r;
   try {
@@ -2806,7 +2821,7 @@ async function pvPedir() {
     return caja.innerHTML = `<div class="explica">No se pudo calcular por provincia (${esc(e.message)}). Probá otro período o producto.</div>`;
   }
   if (mio !== PV.pedido) return;
-  PV.r = r;
+  PV.r = r; PV.rCanales = cn;   // los canales con que se pidió: el detalle de una provincia pide lo mismo que muestran las tarjetas
   pvFiltros();
   pvPintar();
 }
@@ -2832,12 +2847,12 @@ function pvTarjeta(p, r) {
   if (p.estado === "sin dato" || p.estado === "sin dato YPF") {
     const motivo = p.estado === "sin dato" ? `Sin dato en ${esc(per)} o en ${esc(per0)}: no hay ventas declaradas en uno de los dos períodos con este filtro.`
       : `YPF sin dato (${esc(p.ypf_flag || "no declaró en uno de los dos períodos")}): no se calcula share ni variación.`;
-    return `<article class="pv-card" data-iso="${esc(p.iso)}">${cab}<p class="pv-sd">${motivo}</p>
+    return `<article class="pv-card" data-iso="${esc(p.iso)}" tabindex="0" title="Doble clic o Enter: detalle de ${esc(p.nombre)}">${cab}<p class="pv-sd">${motivo}</p>
       ${p.total_t ? `<dl><dt>Total provincia</dt><dd>${num(p.total_t)} ${esc(u)} ${verFilas(fi())}</dd></dl>` : ""}</article>`;
   }
   const c = p.competidor_principal, g = p.mayor_ganador;
   const chico = p.estado === "volumen chico" ? `<p class="mk-supuesto" style="margin:0">Volumen chico: no se rankea por variación.</p>` : "";
-  return `<article class="pv-card" data-iso="${esc(p.iso)}">${cab}
+  return `<article class="pv-card" data-iso="${esc(p.iso)}" tabindex="0" title="Doble clic o Enter: detalle de ${esc(p.nombre)}">${cab}
     <p class="pv-share" title="Share de YPF en ${esc(per)}: ${num(p.ypf_t)} de ${num(p.total_t)} ${esc(u)} que declaran las empresas">${pct(p.s_t)}<small>${pvPP(p.delta_pp)}</small></p>
     <div class="mk-fuente" style="margin:0">contra ${pct(p.s_t0)} en ${esc(per0)}</div>
     ${pvSpark(p.serie, r.serie_meses)}
@@ -2867,8 +2882,127 @@ function pvPintar() {
     ${ps.length ? `<div class="pv-grid">${ps.map(p => pvTarjeta(p, r)).join("")}</div>` : `<div class="explica">Ninguna provincia en esa región.</div>`}
     ${r.excluidas.length ? `<p class="nota">Filas de la Secretaría que no son una provincia (${esc(r.excluidas.map(x => x.provincia).join(", "))}) no tienen tarjeta; en esta selección suman ${num(r.excluidas.reduce((s, x) => s + x.volumen_t, 0))} ${esc(r.unidad)}.</p>` : ""}
     <p class="nota mk-limite">${esc(r.nota.declarantes)} ${esc(r.nota.sell_in)} ${esc(r.nota.nulos)} Un segmento con menos de ${num(r.min)} ${esc(r.unidad)} se marca como volumen chico y no se rankea por variación.</p>
-    <p class="mk-fuente">Fuente: Secretaría de Energía, SESCO Downstream (datos.energia.gob.ar). Ranking y principal competidor: por volumen del período; «ganó más share» es el competidor que más sumó en pp (de los que declaran en los dos períodos). La línea es el share mensual de YPF de los últimos ${r.serie_meses.length} meses que terminan en ${esc(mesCorto(r.periodo_t[1]))}.</p>`;
+    <p class="mk-fuente">Doble clic (o Enter con la tarjeta enfocada) abre el detalle de la provincia. Fuente: Secretaría de Energía, SESCO Downstream (datos.energia.gob.ar). Ranking y principal competidor: por volumen del período; «ganó más share» es el competidor que más sumó en pp (de los que declaran en los dos períodos). La línea es el share mensual de YPF de los últimos ${r.serie_meses.length} meses que terminan en ${esc(mesCorto(r.periodo_t[1]))}.</p>`;
 }
+
+// ----- A3b. Detalle de una provincia (doble clic o Enter en la tarjeta): /api/mercado/perdidas con provincia=<esa> y el mismo período y filtros de las tarjetas -----
+const PVD = { pedido: null, g: null, d: null, foco: null };
+async function pvDetalle(iso, foco) {
+  const r = PV.r, p = r?.provincias.find(x => x.iso === iso);
+  if (!p) return;
+  const dlg = $("#pv-dl"), cu = $("#pv-cuerpo"), mio = PVD.pedido = {};
+  PVD.foco = foco; PVD.g = PVD.d = null;
+  $("#pv-tit").textContent = `${p.nombre} · ${r.producto}`;
+  cu.innerHTML = `<div class="explica" aria-busy="true">Calculando…</div>`;
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+  let d;
+  try {
+    d = await api(`mercado/perdidas?producto=${encodeURIComponent(r.clave)}${lst("canal", PV.rCanales || [])}&provincia=${encodeURIComponent(p.provincia)}&desde=${r.periodo_t[0]}&hasta=${r.periodo_t[1]}&vs=${r.periodo_t0[0]}:${r.periodo_t0[1]}`);
+  } catch (e) {
+    if (mio !== PVD.pedido) return;
+    return cu.innerHTML = `<div class="explica">No se pudo calcular el detalle de ${esc(p.nombre)} (${esc(e.message)}). Cerrá y probá de nuevo.</div>`;
+  }
+  if (mio !== PVD.pedido || !dlg.open) return;
+  PVD.d = d;
+  cu.innerHTML = pvdHTML(p, d);
+  pvdDibujar();
+}
+function pvdHTML(p, d) {
+  const f = d.foco, u = d.unidad, per = rangoMes(d.periodo_t), per0 = rangoMes(d.periodo_t0), ult = d.periodo_t[1];
+  const fi = (extra = {}) => ({ producto: d.productos.join(","), canal: PV.rCanales || [], provincia: p.provincia, desde: d.periodo_t0[0], hasta: ult, ...extra });
+  const tabla = (cab, filas) => `<div class="tabla"><table><thead><tr>${cab.map(([t, n]) => `<th${n ? ' class="n"' : ""}>${t}</th>`).join("")}</tr></thead><tbody>${filas}</tbody></table></div>`;
+  const ok = f && f.delta_ypf != null;
+  const chico = f?.estado === "volumen chico" ? ` <span class="mk-supuesto">volumen chico: no se rankea por variación</span>` : "";
+  let resumen;
+  if (!f || f.estado === "sin dato") resumen = `Sin dato en ${esc(per)} o en ${esc(per0)}: no hay ventas declaradas en uno de los dos períodos con este filtro.`;
+  else if (!ok) resumen = `YPF sin dato (${esc(f.ypf_flag || "no declaró en uno de los dos períodos")}): no se calcula share ni variación. Total de la provincia: ${num(f.total_t)} ${esc(u)}.`;
+  else {
+    const g = f.ganadores?.[0];
+    resumen = `YPF ${f.delta_ypf < 0 ? "perdió" : f.delta_ypf > 0 ? "ganó" : "no varió"} ${num(Math.abs(f.delta_ypf))} ${esc(u)} en ${esc(p.nombre)}: ${m3s(f.efecto_share, u)} por share y ${m3s(f.efecto_mercado, u)} por el mercado; `
+      + (g ? `el que más ganó fue ${etq(g.empresa, d.origenes, ult)} (${pp(g.delta_pp)}).` : "ningún competidor ganó share.") + chico;
+  }
+  const kpi = (t, v) => `<div><b>${v}</b>${t}</div>`;
+  const kpis = ok ? `<div class="pvd-kpis">${kpi(`share de YPF, ${esc(per)}`, `${pct(f.s_t)} ${pvPP((f.s_t - f.s_t0) * 100)}`)}${kpi(`share de YPF, ${esc(per0)}`, pct(f.s_t0))}
+    ${kpi("volumen de YPF", `${num(f.ypf_t)} ${esc(u)} ${pvVar(p.var_ypf_pct)} ${verFilas(fi({ empresa: "YPF" }))}`)}${kpi("total de la provincia", `${num(f.total_t)} ${esc(u)} ${pvVar(p.var_total_pct)} ${verFilas(fi())}`)}</div>`
+    + (f.diagnostico ? `<p class="pv-diag"><b>${esc(f.diagnostico)}</b></p>` : "") : "";
+  // 2. quién gana y quién pierde
+  const cs = f?.competidores || [];
+  const vv = (a, b) => esNum(a) && esNum(b) ? `${m3s(a - b, u)}` : "...";
+  const filaC = (e, ypf) => {
+    const [a0, a1, s0, s1] = ypf ? [f.ypf_t0, f.ypf_t, f.s_t0, f.s_t] : [e.vol_t0, e.vol_t, e.s_t0, e.s_t];
+    return `<tr${ypf ? ' class="pvd-ypf"' : ""}><td>${ypf ? "YPF" : etq(e.empresa, d.origenes, ult)}</td><td class="n">${num(a0)}</td><td class="n">${num(a1)}</td><td class="n">${vv(a1, a0)}</td>
+      <td class="n">${a0 ? pvVar((a1 / a0 - 1) * 100) : "..."}</td><td class="n">${pct(s0)}</td><td class="n">${pct(s1)}</td><td class="n">${pvPP((s1 - s0) * 100)}</td>
+      <td class="n">${ypf ? m3s(f.efecto_share, u) : m3s(e.m3_eq, u)}</td><td>${verFilas(fi({ empresa: ypf ? "YPF" : e.empresa }))}</td></tr>`;
+  };
+  const quien = ok ? `<h3>Quién gana y quién pierde volumen</h3>
+    <p class="nota">Empresas que declaran en los dos períodos, de la que más share le sacó a YPF a la que más perdió. «Por share» = lo que la empresa ganó (o perdió) por cambiar de share, en ${esc(u)} de ${esc(per)}.</p>
+    ${tabla([["Empresa"], [`Vol. ${esc(corto(d.periodo_t0))} (${esc(u)})`, 1], [`Vol. ${esc(corto(d.periodo_t))} (${esc(u)})`, 1], [`Δ vol. (${esc(u)})`, 1], ["Δ vol. %", 1], [`Share ${esc(corto(d.periodo_t0))}`, 1], [`Share ${esc(corto(d.periodo_t))}`, 1], ["Δ pp", 1], [`Por share (${esc(u)})`, 1], ["Filas"]],
+      filaC(null, true) + cs.map(c => filaC(c)).join("") || "")}` : "";
+  const es = f?.entraron_salieron || [];
+  const entsal = es.length ? `<h3>Entraron o salieron de la declaración</h3><p class="nota">No declararon en uno de los dos períodos: no son ganancia ni pérdida de share, solo cambió quién informa.</p>
+    ${tabla([["Empresa"], ["Situación"], [`Volumen (${esc(u)})`, 1], ["Share", 1], ["Filas"]], es.map(x => `<tr><td>${etq(x.empresa, d.origenes, ult)}</td><td>${esc(x.flag)}</td><td class="n">${num(x.volumen)}</td><td class="n">${pct(x.share)}</td><td>${verFilas(fi({ empresa: x.empresa, ...(x.flag.startsWith("entró") ? { desde: d.periodo_t[0] } : { hasta: d.periodo_t0[1] }) }))}</td></tr>`).join(""))}` : "";
+  // 3. por canal
+  const cn = d.por_canal.filter(c => c.total_t || c.total_t0);
+  const diag = c => c.diagnostico ? esc(c.diagnostico) : c.estado === "sin dato YPF" ? `YPF sin dato (${esc(c.ypf_flag || "no declaró en un período")})` : c.estado === "sin dato" ? "sin dato" : "...";
+  const canales = cn.length ? `<h3>Dónde se pierde y dónde se gana: por canal</h3>
+    <p class="nota">Ordenado de la mayor pérdida por share a la mayor ganancia. Un canal con poco volumen se marca «volumen chico» y no se rankea por variación.</p>
+    ${tabla([["Canal"], [`Volumen total (${esc(u)})`, 1], [`Volumen YPF (${esc(u)})`, 1], ["Share de YPF", 1], ["Δ pp", 1], [`Por share (${esc(u)})`, 1], [`Por mercado (${esc(u)})`, 1], ["Diagnóstico"], ["Filas"]],
+      cn.map(c => `<tr><td>${esc(c.canal)}${c.estado === "volumen chico" ? ` <span class="mk-supuesto" style="margin:0">volumen chico</span>` : ""}</td><td class="n">${cab2(c.total_t0, c.total_t, u)}</td><td class="n">${cab2(c.ypf_t0, c.ypf_t, u)}</td>
+        <td class="n">${pct(c.s_t0)} → ${pct(c.s_t)}</td><td class="n">${esNum(c.s_t) && esNum(c.s_t0) ? pvPP((c.s_t - c.s_t0) * 100) : "..."}</td>
+        <td class="n"><b class="${c.efecto_share < 0 ? "baja" : "sube"}">${m3s(c.efecto_share, u)}</b></td><td class="n">${m3s(c.efecto_mercado, u)}</td><td>${diag(c)}</td><td>${verFilas(fi({ canal: c.canal }))}</td></tr>`).join(""))}` : "";
+  // 4. qué se vende: mezcla por producto (m3 y Ton nunca se suman) y por canal
+  const pr = d.por_producto.filter(x => x.total_t), m3 = pr.filter(x => x.unidad !== "Ton"), tot3 = m3.reduce((s, x) => s + x.total_t, 0);
+  const filaP = x => `<tr><td>${esc(x.producto)}</td><td class="n">${num(x.total_t)} ${esc(x.unidad)}</td><td class="n">${x.unidad === "Ton" ? '<span class="vacio" title="Ton no se suma con m3">aparte (Ton)</span>' : pct(x.total_t / tot3)}</td>
+    <td class="n">${pct(x.s_t0)} → ${pct(x.s_t)}</td><td class="n">${esNum(x.s_t) && esNum(x.s_t0) ? pvPP((x.s_t - x.s_t0) * 100) : "..."}</td><td>${verFilas(fi({ producto: x.clave }))}</td></tr>`;
+  const mezcla = pr.length ? `<h3>Qué es lo que más se vende acá</h3>
+    <p class="nota">Todos los productos de la provincia en ${esc(per)} (con el canal elegido), no solo el filtrado arriba. El peso se calcula entre los productos en m3; las grasas van en Ton y no se suman.</p>
+    ${tabla([["Producto"], [`Volumen ${esc(corto(d.periodo_t))}`, 1], ["Peso en la provincia", 1], ["Share de YPF", 1], ["Δ pp", 1], ["Filas"]], [...m3, ...pr.filter(x => x.unidad === "Ton")].map(filaP).join(""))}` : "";
+  const cv = [...cn].filter(c => c.total_t).sort((a, b) => b.total_t - a.total_t);
+  const mezclaC = cv.length && f?.total_t ? `<h3>Qué canal pesa más</h3>
+    ${tabla([["Canal"], [`Volumen ${esc(corto(d.periodo_t))} (${esc(u)})`, 1], ["Peso en el volumen", 1], ["Share de YPF", 1], ["Filas"]],
+      cv.map(c => `<tr><td>${esc(c.canal)}</td><td class="n">${num(c.total_t)}</td><td class="n">${pct(c.total_t / f.total_t)}<span class="pvd-barra" style="width:${Math.max(2, Math.round(c.total_t / f.total_t * 80))}px"></span></td><td class="n">${pct(c.s_t)}</td><td>${verFilas(fi({ canal: c.canal }))}</td></tr>`).join(""))}` : "";
+  const grafico = ok && d.foco.serie?.empresas?.length ? `<h3>Share de YPF mes a mes en ${esc(p.nombre)}</h3>
+    <p class="dl-ejes">Eje X: mes, de ${esc(mesCorto(d.foco.serie.meses[0]))} a ${esc(mesCorto(d.foco.serie.meses.at(-1)))}. Eje Y: share sobre lo que declaran las empresas. Se dibujan YPF y las empresas que más share ganaron. Un mes sin dato corta la línea: no se interpola.</p>
+    <div class="dl-ley" id="pv-ley"></div><div class="mk-svg" id="pv-svg"></div>` : "";
+  return `<p class="pvd-res">${resumen}</p>${kpis}${grafico}${quien}${entsal}${canales}${mezcla}${mezclaC}
+    <div class="dl-pie"><p>Fuente: Secretaría de Energía, SESCO Downstream (datos.energia.gob.ar). Período ${esc(per)} contra ${esc(per0)}. ${esc(d.nota.declarantes)} ${esc(d.nota.sell_in)} ${esc(d.nota.nulos)}
+      Un segmento con menos de ${num(d.min)} ${esc(d.unidad)} se marca como volumen chico y no se rankea por variación. El volumen de cada empresa sale de las filas de «ver filas».</p></div>`;
+}
+function pvdDibujar() {
+  const d = PVD.d, el = $("#pv-svg"), sr = d?.foco?.serie;
+  if (!el || !sr) return;
+  const w = Math.floor(el.clientWidth);
+  if (!w) return;
+  const ser = sr.empresas.map((e, i) => ({ nombre: e.empresa === "YPF" ? "YPF" : etqT(e.empresa, d.origenes, d.periodo_t[1]), color: e.empresa === "YPF" ? "var(--ypf)" : colEmp(i) }));
+  const filas = sr.meses.map((m, i) => ({ x: m + "-01", v: sr.empresas.map(e => e.serie[i]) }));
+  const dentro = (m, p) => m >= p[0] && m <= p[1];
+  $("#pv-ley").innerHTML = ser.map(s => `<span><i style="background:${s.color}"></i>${esc(s.nombre)}</span>`).join("")
+    + `<span><i style="background:var(--ypf);height:10px;opacity:.25"></i>período analizado (${esc(rangoMes(d.periodo_t))})</span><span><i style="background:var(--mut);height:10px;opacity:.3"></i>comparación (${esc(rangoMes(d.periodo_t0))})</span>`;
+  const g = PVD.g = lineas(filas, ser, pct, { alto: 340, grillaX: true, fmtEje: v => dec1.format(v * 100) + " %", label: `Share mensual en ${$("#pv-tit").textContent}. Usá las flechas para recorrerlo.`,
+    tip: f => { const m = f.x.slice(0, 7); return `<b>${esc(mesLargo(m))}</b>` + ser.map((s, k) => `<div class="f"><i style="background:${s.color}"></i><span>${esc(s.nombre)}</span><span>${pct(f.v[k])}</span></div>`).join("")
+      + (dentro(m, d.periodo_t) ? `<div class="mut">período analizado</div>` : dentro(m, d.periodo_t0) ? `<div class="mut">período de comparación</div>` : ""); } });
+  let s = g.draw(w);
+  const H = +s.match(/viewBox="0 0 [\d.]+ ([\d.]+)"/)[1], banda = (per, color, op) => {
+    const ix = sr.meses.map((m, i) => dentro(m, per) ? i : -1).filter(i => i >= 0);
+    const paso = (g.xs.at(-1) - g.xs[0]) / (g.xs.length - 1 || 1) / 2;   // media separación entre meses: un período de un solo mes también se ve
+    return ix.length ? `<rect x="${(g.xs[ix[0]] - paso).toFixed(1)}" y="10" width="${(g.xs[ix.at(-1)] - g.xs[ix[0]] + 2 * paso).toFixed(1)}" height="${H - 34}" fill="${color}" fill-opacity="${op}" pointer-events="none"/>` : "";
+  };
+  s = s.replace(/^(<svg[^>]*>)/, `$1${banda(d.periodo_t0, "var(--mut)", .12)}${banda(d.periodo_t, "var(--ypf)", .1)}`);
+  el.innerHTML = s;
+  atar(el, g, $("#pv-tip"), $("#pv-vivo"));
+}
+addEventListener("resize", () => { if ($("#pv-dl").open) pvdDibujar(); });
+const pvAbrir = (e, c) => { if (c && !e.target.closest("a")) { getSelection()?.removeAllRanges(); pvDetalle(c.dataset.iso, c); } };
+$("#mk-out").addEventListener("dblclick", e => pvAbrir(e, e.target.closest(".pv-card")));
+$("#mk-out").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.classList?.contains("pv-card")) { e.preventDefault(); pvAbrir(e, e.target); } });
+$("#pv-x").addEventListener("click", () => $("#pv-dl").close());
+$("#pv-dl").addEventListener("click", e => { if (e.target === $("#pv-dl")) $("#pv-dl").close(); });
+$("#pv-dl").addEventListener("close", () => {
+  $("#pv-tip").hidden = true; PVD.pedido = null; PVD.g = PVD.d = null;
+  const c = PVD.foco && document.querySelector(`#mk-v-in .pv-card[data-iso="${CSS.escape(PVD.foco.dataset.iso)}"]`); PVD.foco = null;
+  if (c && !$("#mercado").hidden) c.focus();
+});
 
 // ----- A2. ¿Dónde perdemos share? (/api/mercado/perdidas) -----
 const PD = { productos: ["automotrices"], canales: [], provincias: [], aviso: "", ventana: "12m", desde: "", hasta: "", vsModo: "anterior", vsDesde: "", vsHasta: "", min: "", r: null, pedido: null, sel: null, todas: false, dpTodas: false };

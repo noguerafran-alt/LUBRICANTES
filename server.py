@@ -1893,7 +1893,7 @@ def segmento(filas, t, t0, minimo):
         for e in a.keys() & b.keys() - {"YPF"}:
             ds = a[e][0] / tt - b[e][0] / t00
             r["competidores"].append({"empresa": e, "s_t": round(a[e][0] / tt, 6), "s_t0": round(b[e][0] / t00, 6), "delta_pp": round(ds * 100, 4),
-                                      "m3_eq": round(ds * tt, 6), "meses_t": len(a[e][1]), "meses_t0": len(b[e][1])})
+                                      "m3_eq": round(ds * tt, 6), "vol_t": round(a[e][0], 6), "vol_t0": round(b[e][0], 6), "meses_t": len(a[e][1]), "meses_t0": len(b[e][1])})
         if st < s0:   # solo se diagnostica donde YPF pierde share; sale de los volúmenes, no se infiere nada más
             r["diagnostico"] = ("Cayó el mercado y YPF cayó más" if tt < t00 else "YPF vendió menos" if yt < y0 else "El mercado creció y YPF no acompañó")
         r["competidores"].sort(key=lambda c: (-c["m3_eq"], c["empresa"]))
@@ -3466,6 +3466,7 @@ def demo():
     sg = segmento([mm("2025-09", "YPF", 50), mm("2025-09", "A", 30), mm("2025-09", "Z", 20), mm("2026-09", "YPF", 50), mm("2026-09", "A", 30), mm("2026-09", "N", 20)],
                   ["2026-09"], ["2025-09"], 1)
     assert [c["empresa"] for c in sg["competidores"]] == ["A"] and sg["competidores"][0]["m3_eq"] == 0
+    assert (sg["competidores"][0]["vol_t"], sg["competidores"][0]["vol_t0"]) == (30, 30)   # el volumen de cada competidor en los dos períodos (detalle de provincia)
     assert {(x["empresa"], x["flag"]) for x in sg["entraron_salieron"]} == {("Z", "salió de la declaración"), ("N", "entró a declarar")}
     sy = segmento([mm("2025-09", "YPF", 50), mm("2025-09", "A", 50), mm("2026-09", "A", 100)], ["2026-09"], ["2025-09"], 1)
     assert sy["estado"] == "sin dato YPF" and sy["efecto_share"] is None and sy["s_t"] is None and sy["ypf_flag"] == "salió de la declaración"
