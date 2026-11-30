@@ -3,12 +3,15 @@
 
     python tools/cml_paquete.py importar [paquete.zip] [--destino DIR] [--forzar]
     python tools/cml_paquete.py importar --url [--destino DIR] [--forzar]   # si CML tiene internet: baja del celu (o de Render) a entrada/ e importa
+    python tools/cml_paquete.py bajada [bajada.zip] [--destino DIR] [--forzar]     # datos tal cual (/api/bajada.zip) -> DIR/espejo/, lo que sirve tools/cml_app.py
+    python tools/cml_paquete.py bajada --url [--destino DIR] [--forzar]            # si CML tiene internet: baja /api/bajada.zip del celu (o de Render) a entrada_bajada/
     python tools/cml_paquete.py resumen [--destino DIR] [--json]
     python tools/cml_paquete.py test
 
 Flujo: el usuario baja paquete.zip (celu o Render), lo pasa a la PC del trabajo y lo sube a DIR/entrada/ del proyecto; un Job de CML corre `importar`.
 DIR por defecto: env LUB_DESTINO o /home/cdsw/lubricantes. Resultado: DIR/actual/*.csv (sin BOM) + estado.json, copia en DIR/historico/<ultimo_dato>_<commit>/,
-zip original en DIR/procesados/. Un zip roto, incompleto o con último dato anterior al de actual/ se rechaza (exit 1) sin tocar actual/ (salvo --forzar)."""
+zip original en DIR/procesados/. `bajada` lee DIR/entrada_bajada/ (el zip más nuevo), deja DIR/espejo/ (data/, seed/, bajada.json) con reemplazo atómico y mueve el zip a procesados/.
+Un zip roto, incompleto o con último dato anterior al de actual/ se rechaza (exit 1) sin tocar actual/ (salvo --forzar)."""
 import csv, io, json, os, re, shutil, sys, tempfile, zipfile
 from datetime import datetime, timezone
 
@@ -72,21 +75,21 @@ def validar(ruta_zip):
 SERVIDORES = ["https://lubricantes.fln-data-analysis.com", "https://lubricantes-ypf.onrender.com"]  # celu (principal), Render (respaldo, tarda en despertar)
 
 
-def bajar(destino, servidores=SERVIDORES):
-    """--url: deja /api/bi/paquete.zip del primer servidor que responda en DIR/entrada/; después `importar` sigue igual que con un zip subido a mano.
+def bajar(destino, servidores=SERVIDORES, ruta_api="/api/bi/paquete.zip", carpeta="entrada", prefijo="paquete-"):
+    """--url: deja /api/bi/paquete.zip (o /api/bajada.zip) del primer servidor que responda en DIR/entrada/ (o entrada_bajada/); después `importar` (o `bajada`) sigue igual que con un zip subido a mano.
     Solo sirve si CML tiene salida a internet (HTTPS_PROXY si YPF lo exige; urllib lo toma solo). Lectura abierta: sin claves."""
     import urllib.request
-    entrada, errores = os.path.join(destino, "entrada"), []
+    entrada, errores = os.path.join(destino, carpeta), []
     os.makedirs(entrada, exist_ok=True)
     for base in servidores:
         try:
-            req = urllib.request.Request(base + "/api/bi/paquete.zip", headers={"User-Agent": "cml-lubricantes/1"})
+            req = urllib.request.Request(base + ruta_api, headers={"User-Agent": "cml-lubricantes/1"})
             with urllib.request.urlopen(req, timeout=300) as r:
                 crudo = r.read()
         except Exception as e:  # cualquier falla de red: se prueba el siguiente
             errores.append(f"{base}: {e!r}")
             continue
-        ruta = os.path.join(entrada, "paquete-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + ".zip")
+        ruta = os.path.join(entrada, prefijo + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + ".zip")
         with open(ruta, "wb") as f:
             f.write(crudo)
         return ruta
@@ -146,6 +149,88 @@ def importar(destino, ruta_zip=None, forzar=False):
         os.makedirs(os.path.join(destino, "procesados"), exist_ok=True)
         os.replace(ruta_zip, os.path.join(destino, "procesados", os.path.basename(ruta_zip)))
     return estado
+
+
+def validar_bajada(ruta_zip):
+    """Devuelve (meta, archivos{ruta: bytes}). Levanta Rechazo con el motivo. Solo data/ y seed/ (CSV) y bajada.json; nada con ruta absoluta o `..`."""
+    try:
+        z = zipfile.ZipFile(ruta_zip)
+        malo = z.testzip()
+    except (zipfile.BadZipFile, OSError) as e:
+        raise Rechazo(f"zip ilegible: {e}")
+    if malo:
+        raise Rechazo(f"zip corrupto en {malo}")
+    if sum(i.file_size for i in z.infolist()) > 2 << 30:
+        raise Rechazo("zip descomprimido de más de 2 GB")
+    nombres = [n for n in z.namelist() if not n.endswith("/")]
+    for n in nombres:
+        if n.startswith("/") or ".." in n.split("/") or ":" in n or (n != "bajada.json" and not (n.startswith(("data/", "seed/")) and n.endswith(".csv"))):
+            raise Rechazo(f"archivo inesperado en la bajada: {n}")
+    for n in ("bajada.json", "seed/productos.csv", "data/fuentes.csv"):
+        if n not in nombres:
+            raise Rechazo(f"falta {n}")
+    if not any(n.startswith("data/obs/") for n in nombres):
+        raise Rechazo("falta data/obs/*.csv")
+    try:
+        meta = json.loads(z.read("bajada.json").decode("utf-8-sig"))
+    except ValueError as e:
+        raise Rechazo(f"bajada.json ilegible: {e}")
+    if not isinstance(meta, dict) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(meta.get("ultimo_dato", ""))) or not meta.get("generado") or "commit" not in meta:
+        raise Rechazo("bajada.json sin commit, ultimo_dato (AAAA-MM-DD) y generado")
+    archivos = {n: z.read(n) for n in nombres}
+    for n in ("seed/productos.csv", "data/fuentes.csv"):
+        try:
+            archivos[n].decode("utf-8-sig")
+        except UnicodeDecodeError as e:
+            raise Rechazo(f"{n} no es UTF-8: {e}")
+    return meta, archivos
+
+
+def leer_espejo(destino):
+    try:
+        with open(os.path.join(destino, "espejo", "bajada.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def importar_bajada(destino, ruta_zip=None, forzar=False):
+    entrada = os.path.join(destino, "entrada_bajada")
+    if ruta_zip is None:
+        zips = sorted((os.path.join(entrada, n) for n in os.listdir(entrada) if n.lower().endswith(".zip")), key=os.path.getmtime) if os.path.isdir(entrada) else []
+        if not zips:
+            raise Rechazo(f"no hay ningún .zip en {entrada}")
+        ruta_zip = zips[-1]
+    meta, archivos = validar_bajada(ruta_zip)
+    previo = leer_espejo(destino)
+    if previo and not forzar and (meta["ultimo_dato"], meta["generado"]) < (previo.get("ultimo_dato", ""), previo.get("generado", "")):
+        raise Rechazo(f"la bajada ({meta['ultimo_dato']}, generada {meta['generado']}) es más vieja que el espejo actual ({previo.get('ultimo_dato')}, {previo.get('generado')}); usar --forzar")
+    os.makedirs(destino, exist_ok=True)
+    nuevo = tempfile.mkdtemp(prefix=".nuevo_", dir=destino)
+    try:
+        for n, b in archivos.items():
+            ruta = os.path.join(nuevo, *n.split("/"))
+            os.makedirs(os.path.dirname(ruta), exist_ok=True)
+            with open(ruta, "wb") as f:
+                f.write(b)
+        # ponytail: entre los dos rename no hay espejo/ por microsegundos; el server (vigila cada 5 min) lo toparía una vez en un millón. Con renameat2 sería atómico de verdad.
+        espejo, viejo = os.path.join(destino, "espejo"), os.path.join(destino, ".espejo_viejo")
+        shutil.rmtree(viejo, ignore_errors=True)
+        if os.path.isdir(espejo):
+            os.rename(espejo, viejo)
+        try:
+            os.rename(nuevo, espejo)
+        except OSError:
+            if os.path.isdir(viejo):
+                os.rename(viejo, espejo)
+            raise
+        shutil.rmtree(viejo, ignore_errors=True)
+    finally:
+        shutil.rmtree(nuevo, ignore_errors=True)
+    if os.path.abspath(os.path.dirname(ruta_zip)) == os.path.abspath(entrada):
+        os.makedirs(os.path.join(destino, "procesados"), exist_ok=True)
+        os.replace(ruta_zip, os.path.join(destino, "procesados", os.path.basename(ruta_zip)))
+    return dict(meta, archivos=len(archivos) - 1)
 
 
 def _tabla(destino, nombre):
@@ -213,6 +298,12 @@ def main(argv):
             e = importar(destino, pos[0] if pos else None, forzar)
             print(f"OK: último dato {e['ultimo_dato']}, commit {e['commit']}, {sum(e['filas'].values())} filas en {len(e['filas'])} tablas -> {destino}/actual")
             return 0
+        if argv and argv[0] == "bajada" and len(pos) <= (0 if url else 1):
+            if url:
+                bajar(destino, SERVIDORES, "/api/bajada.zip", "entrada_bajada", "bajada-")
+            e = importar_bajada(destino, pos[0] if pos else None, forzar)
+            print(f"OK: último dato {e['ultimo_dato']}, commit {e['commit'] or 'sin dato'}, generada {e['generado']}, {e['archivos']} archivos -> {destino}/espejo")
+            return 0
         if argv and argv[0] == "resumen" and not pos:
             r = resumen(destino)
             print(json.dumps(r, ensure_ascii=False, indent=1) if js else texto_resumen(r))
@@ -235,6 +326,95 @@ def _zip(ruta, ultimo="2026-11-27", commit="abc123def456", cambiar=None, sin=Non
             if n != sin:
                 z.writestr(n, "﻿".encode("utf-8") + t.encode("utf-8"))
     return ruta
+
+
+def _bzip(ruta, ultimo="2026-11-27", generado="2026-11-27T19:00:00Z", commit="abc123def456", extra=None, sin=None):
+    """Bajada sintética con el formato de /api/bajada.zip (CSV tal cual, sin BOM) + bajada.json."""
+    cont = {"data/obs/2026-11.csv": "fecha,precio\n2026-11-27,10\n", "data/fuentes.csv": "fecha,fuente\n2026-11-27,ml\n", "seed/productos.csv": "producto_id,marca\nypf-a,YPF\n",
+            "bajada.json": json.dumps({"commit": commit, "ultimo_dato": ultimo, "generado": generado})}
+    cont.update(extra or {})
+    with zipfile.ZipFile(ruta, "w") as z:
+        for n, t in cont.items():
+            if n != sin:
+                z.writestr(n, t)
+    return ruta
+
+
+def demo_bajada(base):
+    import http.server, threading
+    d = os.path.join(base, "dest_b")
+    bz = lambda n, **k: _bzip(os.path.join(base, n), **k)
+    leer = lambda: {os.path.relpath(os.path.join(r, f), d): open(os.path.join(r, f), "rb").read() for r, _, fs in os.walk(os.path.join(d, "espejo")) for f in fs}
+    # buena: deja espejo/ con los archivos tal cual y bajada.json
+    e = importar_bajada(d, bz("a.zip"))
+    assert e["ultimo_dato"] == "2026-11-27" and e["commit"] == "abc123def456" and e["archivos"] == 3
+    assert open(os.path.join(d, "espejo", "data", "obs", "2026-11.csv"), encoding="utf-8").read() == "fecha,precio\n2026-11-27,10\n" and leer_espejo(d)["generado"] == "2026-11-27T19:00:00Z"
+    antes = leer()
+
+    def rechaza(zip_, **k):
+        try:
+            importar_bajada(d, zip_, **k)
+        except Rechazo:
+            pass
+        else:
+            raise AssertionError("debió rechazar")
+        assert leer() == antes and sorted(os.listdir(d)) == ["espejo"]  # espejo/ intacto y sin temporales
+    rechaza(bz("b.zip", sin="bajada.json"))
+    rechaza(bz("c.zip", sin="seed/productos.csv"))
+    rechaza(bz("c2.zip", sin="data/fuentes.csv"))
+    rechaza(bz("c3.zip", sin="data/obs/2026-11.csv"))
+    rechaza(bz("c4.zip", extra={"bajada.json": "{roto"}))
+    rechaza(bz("c5.zip", extra={"../afuera.csv": "x"}))  # ruta que se sale
+    rechaza(bz("c6.zip", extra={".correo_local": "x"}))  # nada fuera de data/ y seed/
+    open(os.path.join(base, "roto_b.zip"), "wb").write(b"PKbasura")
+    rechaza(os.path.join(base, "roto_b.zip"))
+    rechaza(bz("v.zip", ultimo="2026-11-20"))                                  # último dato más viejo
+    rechaza(bz("v2.zip", generado="2026-11-27T18:00:00Z"))                     # mismo último dato, generada antes
+    # reimportar la misma o una más nueva funciona; --forzar admite la vieja
+    importar_bajada(d, bz("a2.zip"))
+    assert importar_bajada(d, bz("n.zip", ultimo="2026-11-28", generado="2026-11-28T10:00:00Z", commit="1111111111111", extra={"data/obs/2026-12.csv": "fecha,precio\n2026-12-01,5\n"}))["archivos"] == 4
+    assert leer_espejo(d)["ultimo_dato"] == "2026-11-28" and os.path.isfile(os.path.join(d, "espejo", "data", "obs", "2026-12.csv"))
+    assert not os.path.exists(os.path.join(d, "espejo", "data", "obs", "2026-11-viejo.csv"))
+    antes = leer()
+    assert importar_bajada(d, bz("f.zip", ultimo="2026-11-20"), forzar=True)["ultimo_dato"] == "2026-11-20" and "data/obs/2026-12.csv" not in {k.split("espejo" + os.sep, 1)[1].replace(os.sep, "/") for k in leer()}
+    importar_bajada(d, bz("n2.zip", ultimo="2026-11-28", generado="2026-11-28T10:00:00Z", commit="1111111111111", extra={"data/obs/2026-12.csv": "fecha,precio\n2026-12-01,5\n"}))
+    antes = leer()
+    # atómico: si falla el rename final, vuelve el espejo anterior entero
+    real = os.rename
+    def falla(a, b, *x):
+        if os.path.basename(b) == "espejo" and os.path.basename(a).startswith(".nuevo_"):
+            raise OSError("simulado")
+        return real(a, b, *x)
+    os.rename = falla
+    try:
+        importar_bajada(d, bz("z.zip", ultimo="2026-11-29", generado="2026-11-29T10:00:00Z"))
+        raise AssertionError("debió fallar")
+    except OSError:
+        pass
+    finally:
+        os.rename = real
+    assert leer() == antes and sorted(os.listdir(d)) == ["espejo"]
+    # sin zip: toma el más nuevo de entrada_bajada/ y lo pasa a procesados/; vacío = rechazo por CLI
+    os.makedirs(os.path.join(d, "entrada_bajada"))
+    _bzip(os.path.join(d, "entrada_bajada", "p.zip"), ultimo="2026-11-30", generado="2026-11-30T09:00:00Z", commit="2222222222222")
+    assert importar_bajada(d)["commit"] == "2222222222222" and os.listdir(os.path.join(d, "entrada_bajada")) == [] and os.listdir(os.path.join(d, "procesados")) == ["p.zip"]
+    assert main(["bajada", "--destino", d]) == 1
+    # --url: el primer servidor no responde, baja /api/bajada.zip del segundo y lo importa
+    crudo = open(_bzip(os.path.join(base, "u.zip"), ultimo="2026-12-01", generado="2026-12-01T08:00:00Z", commit="3333333333333"), "rb").read()
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200 if self.path == "/api/bajada.zip" else 404)
+            self.end_headers()
+            self.wfile.write(crudo if self.path == "/api/bajada.zip" else b"")
+        log_message = lambda *a: None
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        ruta = bajar(d, ["http://127.0.0.1:1", f"http://127.0.0.1:{srv.server_port}"], "/api/bajada.zip", "entrada_bajada", "bajada-")
+        assert os.path.dirname(ruta) == os.path.join(d, "entrada_bajada") and importar_bajada(d)["ultimo_dato"] == "2026-12-01"
+    finally:
+        srv.shutdown()
 
 
 def demo():
@@ -304,6 +484,7 @@ def demo():
                 assert "127.0.0.1:1" in str(e) and leer_estado(d)["ultimo_dato"] == "2026-11-29"
         finally:
             srv.shutdown()
+        demo_bajada(base)
         print("OK")
     finally:
         shutil.rmtree(base, ignore_errors=True)
