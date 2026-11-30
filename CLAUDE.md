@@ -57,7 +57,7 @@ seed/productos.csv     # catálogo normalizado YPF + competencia (a mano)
 seed/alias.csv         # EAN / regex de título → producto_id
 seed/equivalencias.csv # pares YPF ↔ competidor (a mano)
 tools/recolector_casa.py # recolector de casa (celular con Termux o PC con Windows): recolectar sin ml, sepa, series, fx y (si la SE publicó algo nuevo) energia en un clon dedicado; fila fuente=casa; pushea data/ a main
-tools/cml_paquete.py # Cloudera CML, sin red ni claves: `importar` valida y deja `/api/bi/paquete.zip` (subido a mano a `entrada/`) en `actual/` + `historico/`; `resumen` muestra último dato, filas e índice; `bajada [zip] [--destino DIR] [--forzar] [--url]` deja `/api/bajada.zip` (datos tal cual) en `espejo/` con reemplazo atómico (rechaza una más vieja); `test`
+tools/cml_paquete.py # Cloudera CML, sin red ni claves: `importar` valida y deja `/api/bi/paquete.zip` (subido a mano a `entrada/`) en `actual/` + `historico/`; `resumen` muestra último dato, filas e índice; `bajada [zip] [--destino DIR] [--forzar] [--url]` deja `/api/bajada.zip` (datos tal cual) en `espejo/` con reemplazo atómico (rechaza una más vieja); sin argumentos en la línea de comandos usa `JOB_ARGUMENTS` (Jobs de CML con Runtime PBJ); `test`. Guía de instalación: `docs/instalacion-cloudera.html`
 tools/cml_app.py   # Application de CML: `CDSW_APP_PORT` → `PORT`, `LUB_DATOS=DIR/espejo`, `LUB_RECARGA_MIN=5`, sin claves, 127.0.0.1, y corre `server.main()`; sin espejo sale explicando cómo importar; `test`
 tools/sepa_pc.py   # envoltorio de una línea: la tarea LUBRICANTES-SEPA de Windows lo sigue llamando
 # (infra del celu: termux_setup.sh, docs del celu y el estado del equipo viven en el repo privado CELU-SERVIDOR desde 2026-11-22)
