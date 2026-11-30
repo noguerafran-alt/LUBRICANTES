@@ -16,7 +16,7 @@ Hay dos caminos para llevar los datos a Power BI:
 | `indice_competencia` | `/api/bi/indice_competencia[?desde=][&pais=]` | hechos: índice YPF vs competencia (competencia = 100), serie diaria por `producto_id` |
 | `productos` | `/api/bi/productos` | dimensión: `seed/productos.csv` + `es_ypf` (1/0) |
 | `equivalencias` | `/api/bi/equivalencias` | puente YPF ↔ competencia (`ypf_id`, `comp_id`, `tipo`, `criterio`, `evidencia`, `fuente`) |
-| `fuentes` | `/api/bi/fuentes` | dimensión: `fuente`, `canal`, `pais`, `tipo` (tienda, mayorista, grok, sepa, ml), `ultima_fecha` |
+| `fuentes` | `/api/bi/fuentes` | dimensión: `fuente`, `canal`, `pais`, `tipo` (tienda, mayorista, sepa, ml), `ultima_fecha` |
 | `provincias` | `/api/bi/provincias` | dimensión: `codigo` ISO, `nombre`, `region`, `pais`, `online` (la fila `online` es el e-commerce nacional) |
 | `fx` | `/api/bi/fx` | cotizaciones: `fecha`, `moneda` (ARS, BRL), `por_usd`, `fuente` |
 | `diccionario` | `/api/bi/diccionario` | una fila por columna de cada tabla: `tabla,columna,tipo,unidad,descripcion,ejemplo` |
@@ -218,7 +218,7 @@ Nunca pongas una clave en la URL (la lectura no la necesita). Las consultas son 
 Notas sobre `precios`:
 - `capturado` es la hora de captura (ISO 8601 UTC). Las filas anteriores a esa columna la tienen **vacía**: no se infiere una hora.
 - Una fila por captura, no hay fotos horarias.
-- `verificado` solo se llena en las filas de Grok (`1` el precio apareció en la página, `0` no). Esas filas **se incluyen** (como en `/api/reventa`); filtrá `verificado <> "0"` si querés lo mismo que el índice (las de respaldo de Mercado Libre vienen como `respaldo` y cuentan en el índice solo los días en que `ml` no tiene filas).
+- `verificado` solo se llena en las filas de sitios relevados a mano (fuente `web_<sitio>`) (`1` el precio apareció en la página, `0` no). Esas filas **se incluyen** (como en `/api/reventa`); filtrá `verificado <> "0"` si querés lo mismo que el índice (las de respaldo de Mercado Libre vienen como `respaldo` y cuentan en el índice solo los días en que `ml` no tiene filas).
 - `precio_litro` = `precio / (litros × unidades)`; vacío si falta el envase. `precio_usd_litro` usa la cotización oficial de **ese mismo día**; vacío si no hay. No mezcles `moneda` ni `pais` al promediar.
 
 ### Índices
