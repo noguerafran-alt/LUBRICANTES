@@ -2001,6 +2001,63 @@ def perdidas(d, producto="automotrices", canal=None, provincia=None, ventana="12
     return out
 
 
+def provincias_mercado(d, producto="automotrices", canal=None, ventana="12m", minimo=None, desde=None, hasta=None, vs=None):
+    """Una tarjeta por provincia (`/api/mercado/provincias`): mismos períodos, piso y `segmento()` que `perdidas`, así que share, Δ y volúmenes cuadran con
+    `perdidas().por_provincia`. Agrega ranking de YPF, competidor principal, quién ganó más share y la serie de share de YPF. Nulo = sin dato, nunca 0."""
+    r = perdidas(d, producto, canal, None, ventana, minimo, desde, hasta, vs)
+    cab = {k: r[k] for k in ("producto", "clave", "productos", "unidad", "ventana", "min", "fuente", "nota")}
+    if not r.get("foco"):
+        return {**cab, "provincias": [], "excluidas": [], "origenes": {}}
+    prods, cs, n = r["productos"], _cs(canal), r["n_meses"]
+    clave = (tuple(prods), tuple(sorted(cs or ())), r["min"], tuple(r["periodo_t"]), tuple(r["periodo_t0"]))
+    cache = d.setdefault("_cache_provincias", {})
+    if clave in cache:
+        return cache[clave]
+    t, t0 = [mes_mas(r["periodo_t"][0], k) for k in range(n)], [mes_mas(r["periodo_t0"][0], k) for k in range(n)]
+    g = defaultdict(list)
+    for f in filas_productos(d, prods):
+        if not cs or f[3] in cs:
+            g[f[4]].append(f)
+    nv = max(n, 12)   # la sparkline muestra al menos 12 meses que terminan donde termina el período
+    pct = lambda x, y: round((x / y - 1) * 100, 2) if x is not None and y else None
+    provs, excl, nombres = [], [], {"YPF"}
+    for nombre, fs in sorted(g.items()):
+        seg = segmento(fs, t, t0, r["min"])
+        iso = normalizar.provincia_iso(nombre)
+        if not iso:   # 'Estado Nacional', 'S/D', 'Provincia', 'Todas': no son una provincia, no se les inventa una
+            excl.append({"provincia": nombre, "volumen_t": seg["total_t"]})
+            continue
+        a, _ = acumular(fs, t)
+        b, _ = acumular(fs, t0)
+        tt, t00 = seg["total_t"], seg["total_t0"]
+        rank = 1 + sum(1 for v in a.values() if v[0] > a["YPF"][0]) if "YPF" in a and tt else None
+        otros = sorted(((-v[0], e) for e, v in a.items() if e != "YPF")) if tt else []
+        cp = None
+        if otros:
+            e = otros[0][1]
+            s_t, s_0 = a[e][0] / tt, (b[e][0] / t00 if e in b and t00 else None)
+            cp = {"empresa": e, "volumen": round(a[e][0], 6), "s_t": round(s_t, 6), "s_t0": None if s_0 is None else round(s_0, 6),
+                  "delta_pp": None if s_0 is None else round((s_t - s_0) * 100, 4)}
+            nombres.add(e)
+        gan = seg["ganadores"][0] if seg["ganadores"] else None
+        if gan:
+            nombres.add(gan["empresa"])
+        ok = seg["delta_ypf"] is not None
+        provs.append({"provincia": nombre, "iso": iso, "nombre": normalizar.PROVINCIAS[iso], "region": normalizar.REGIONES.get(iso, ""), "estado": seg["estado"],
+                      "s_t": seg["s_t"], "s_t0": seg["s_t0"], "delta_pp": round((seg["s_t"] - seg["s_t0"]) * 100, 4) if ok else None,
+                      "ypf_t": seg["ypf_t"], "ypf_t0": seg["ypf_t0"], "var_ypf_pct": pct(seg["ypf_t"], seg["ypf_t0"]), "delta_ypf": seg["delta_ypf"],
+                      "total_t": tt, "total_t0": t00, "var_total_pct": pct(tt, t00) if tt and t00 else None,
+                      "ranking_ypf": rank, "n_empresas": len(a) if tt else None, "competidor_principal": cp,
+                      "mayor_ganador": gan and {k: gan[k] for k in ("empresa", "s_t0", "s_t", "delta_pp", "m3_eq")},
+                      "diagnostico": seg["diagnostico"], "huecos": seg["huecos"], "meses_con_dato": seg["meses_con_dato"],
+                      "serie": serie_segmento(fs, t[-1], ["YPF"], nv)["empresas"][0]["serie"],
+                      "ypf_flag": seg.get("ypf_flag")})
+    out = cache[clave] = {**cab, "ultimo_mes": r["ultimo_mes"], "primer_mes": r["primer_mes"], "n_meses": n, "periodo_t": r["periodo_t"], "periodo_t0": r["periodo_t0"],
+                          "serie_meses": [mes_mas(t[-1], k - nv + 1) for k in range(nv)], "opciones": r["opciones"], "provincias": provs, "excluidas": excl,
+                          "origenes": {e: origen(d, e) for e in sorted(nombres)}}
+    return out
+
+
 def filas_se(d, producto=None, canal=None, provincia=None, empresa=None, desde=None, hasta=None):
     """Las filas exactas de energia.csv detrás de un número (AAAA-MM en desde/hasta, inclusive). producto/canal/provincia: un valor o varios (set/lista)."""
     producto, canal, provincia = _cs(producto), _cs(canal), _cs(provincia)
@@ -2560,9 +2617,9 @@ class Handler(BaseHTTPRequestHandler):
             err = fx_fecha_error(self.datos.get("fx_tabla", {}), PAISES[pais][1], self.fx_fecha)
             if err:
                 return self.json(400, err)
-        if nombre in ("mercado", "mercado/share", "mercado/perdidas", "mercado/filas", "macro") and pais != "AR":
+        if nombre in ("mercado", "mercado/share", "mercado/perdidas", "mercado/provincias", "mercado/filas", "macro") and pais != "AR":
             return self.json(400, {"error": "mercado y macro son solo Argentina (datos de la Secretaría de Energía y el INDEC)"})
-        if nombre in ("mercado", "mercado/share", "mercado/perdidas", "mercado/filas", "macro"):
+        if nombre in ("mercado", "mercado/share", "mercado/perdidas", "mercado/provincias", "mercado/filas", "macro"):
             return self.mercado(nombre, q)
         if nombre in ("provincias", "reventa", "cobertura"):
             return self.analisis(nombre, q)
@@ -2761,8 +2818,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(200, [{"id": i, **meta[i], "serie": ser[i]} for i in ids])
         if nombre == "mercado/filas":
             return self.mercado_filas(q)
-        if nombre == "mercado/perdidas":
-            return self.mercado_perdidas(q)
+        if nombre in ("mercado/perdidas", "mercado/provincias"):
+            return self.mercado_perdidas(q, nombre == "mercado/provincias")
         prods = lista(q.get("producto")) or ["automotrices"]
         try:
             nom, _u = producto_multi(prods)
@@ -2790,7 +2847,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(200, {"producto": nom, "productos": prods, "canal": canal, "por": por, **(etiquetar(d, S) if por == "marca" else S)})
         self.json(200, self.calc["mercado"] if prods == ["automotrices"] and not canal and por == "empresa" else mercado(d, prods, canal, por))
 
-    def mercado_perdidas(self, q):
+    def mercado_perdidas(self, q, tarjetas=False):
         d = self.datos
         prods = [p for p in lista(q.get("producto")) if p != "todos"] or ["automotrices"]
         canal, prov = ([v for v in lista(q.get(k)) if v != "todos"] or None for k in ("canal", "provincia"))   # vacío o 'todos' = sin filtro
@@ -2819,7 +2876,7 @@ class Handler(BaseHTTPRequestHandler):
             if mal:
                 return self.json(404, {"error": f"{nombre} sin datos: {', '.join(mal)}", ("canales" if nombre == "canal" else "provincias"): posibles})
         try:
-            r = perdidas(d, prods, canal, prov, vent, minimo, desde, hasta, vs)
+            r = provincias_mercado(d, prods, canal, vent, minimo, desde, hasta, vs) if tarjetas else perdidas(d, prods, canal, prov, vent, minimo, desde, hasta, vs)
         except ValueError as e:
             return self.json(400, {"error": str(e)})
         self.json(200, r)
@@ -3690,6 +3747,23 @@ def demo():
     pq = "/api/mercado/perdidas?ventana=mes&min=0&producto=automotrices,industriales&canal=Agro,Al%20P%C3%BAblico&provincia=C%C3%B3rdoba,Salta"
     pr_ = json.loads(get(pq, k)[1])
     assert pr_["productos"] == ["automotrices", "industriales"] and pr_["foco"]["total_t"] == 247 and pr_["foco"]["ypf_t"] == 140 and get(pq + ",Nada", k)[0] == 404
+    # tarjetas por provincia: cuadran con perdidas().por_provincia (mismo filtro y período); sin dato = null, nunca 0
+    for qs in ("ventana=mes&min=0", "ventana=12m", "desde=2026-08&hasta=2026-09&vs=anterior&min=0&canal=Al%20P%C3%BAblico"):
+        pv_ = json.loads(get("/api/mercado/provincias?" + qs, k)[1])
+        pp_ = {x["provincia"]: x for x in json.loads(get("/api/mercado/perdidas?" + qs, k)[1])["por_provincia"]}
+        assert {x["provincia"] for x in pv_["provincias"]} == set(pp_) and pv_["periodo_t"] and pv_["serie_meses"][-1] == pv_["periodo_t"][1]
+        for x in pv_["provincias"]:
+            y = pp_[x["provincia"]]
+            assert (x["delta_ypf"], x["s_t"], x["s_t0"], x["total_t"], x["total_t0"], x["estado"], x["diagnostico"]) == (y["delta_ypf"], y["s_t"], y["s_t0"], y["total_t"], y["total_t0"], y["estado"], y["diagnostico"]), x
+            assert len(x["serie"]) == len(pv_["serie_meses"]) and x["iso"].startswith("AR-")
+            if x["estado"] in ("sin dato", "sin dato YPF"):
+                assert x["delta_pp"] is None and x["var_ypf_pct"] is None
+    cba_ = next(x for x in json.loads(get("/api/mercado/provincias?ventana=mes&min=0", k)[1])["provincias"] if x["provincia"] == "Córdoba")
+    assert cba_["iso"] == "AR-X"
+    assert cba_["ranking_ypf"] == 1 and cba_["competidor_principal"]["empresa"] == "Shell/Raízen" and cba_["competidor_principal"]["delta_pp"] is not None
+    jj_ = next(x for x in json.loads(get("/api/mercado/provincias?ventana=mes&min=0", k)[1])["provincias"] if x["provincia"] == "Jujuy")
+    assert jj_["estado"] == "sin dato" and jj_["delta_pp"] is None and jj_["ranking_ypf"] is None and jj_["s_t"] is None
+    assert get("/api/mercado/provincias?ventana=x", k)[0] == 400 and get("/api/mercado/provincias?canal=Nada", k)[0] == 404 and get("/api/mercado/provincias?pais=BR", k)[0] == 400
     assert get("/api/mercado/perdidas?producto=grasas,industriales", k)[0] == 400 and get("/api/mercado/perdidas?producto=todos&canal=todos&provincia=", k)[0] == 200
     assert get("/api/mercado/filas?producto=automotrices,industriales&canal=Agro,Al%20P%C3%BAblico&provincia=C%C3%B3rdoba,Salta&desde=2026-09&hasta=2026-09", k)[1].count(b"\n") == 1 + sum(
         1 for f in d["energia"] if f[0] == "2026-09" and f[2] in ("Lubricantes automotrices(m3)", "Lubricantes industriales(m3)") and f[3] in ("Agro", "Al Público") and f[4] in ("Córdoba", "Salta"))

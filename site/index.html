@@ -429,6 +429,35 @@ a.vt-toggle { display: inline-flex; align-items: center; text-decoration: none; 
 .mk-tipbox .f { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 6px; align-items: center; font-variant-numeric: tabular-nums; }
 .mk-tipbox .f span:last-child { text-align: right; font-weight: 600; }
 .mk-tipbox i { width: 10px; height: 10px; border-radius: 2px; }
+.pv-hueco { margin-top: 14px; min-width: 0; }
+.pv-hueco .mk-sub { margin: 0 0 2px; }
+.pv-hueco .filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); align-items: end; gap: 4px 6px; margin: 2px 0 4px; }
+@media (min-width: 900px) { .pv-hueco .filtros { grid-template-columns: repeat(4, minmax(0, 1fr)); } }   /* 7-8 controles = dos filas fijas */
+@media (min-width: 1200px) { .pv-hueco .filtros { grid-template-columns: repeat(8, minmax(0, 1fr)); } .pv-hueco .filtros select, .pv-hueco .filtros input:not([type=checkbox]) { max-width: none; } }   /* una sola fila: más alto para las tarjetas */
+.pv-hueco .filtros label, .pv-hueco .filtros .mk-multi-w { flex: none; }
+.pv-hueco .filtros select, .pv-hueco .filtros input:not([type=checkbox]), .pv-hueco .filtros .mk-multi summary { width: 100%; min-width: 0; }
+.pv-hueco .filtros label, .pv-hueco .filtros .mk-multi-w { gap: 2px; }
+.pv-hueco .filtros select, .pv-hueco .filtros input:not([type=checkbox]) { max-width: 128px; }
+.pv-hueco #mk-v-aviso { margin: 0 0 4px; }
+.pv-hueco #mk-v-aviso:empty { display: none; }
+.pv-hueco .filtros label, .pv-hueco .filtros .mk-multi-w { font-size: 11px; }
+.pv-hueco .filtros select, .pv-hueco .filtros input:not([type=checkbox]), .pv-hueco .mk-multi summary { height: 30px; font-size: 13px; }
+.pv-scroll { overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; margin-top: 0; }
+.pv-card { background: var(--panel); border: 1px solid var(--borde); box-shadow: var(--sombra); border-radius: 8px; padding: 7px 10px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pv-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pv-card h4 { margin: 0; padding: 0; background: none; color: var(--tx); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-hueco .mk-resumen { font-size: 12px; margin: 0 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none; }
+.pv-card .badge { font-size: 10px; }
+.pv-share { font: 600 22px/1.05 var(--f-cifra); font-variant-numeric: tabular-nums; color: var(--ypf); margin: 2px 0 0; }
+.pv-share small { font: 600 13px/1 system-ui, sans-serif; margin-left: 6px; }
+.pv-spark { display: block; width: 100%; height: 18px; }
+.pv-card .mk-fuente { font-size: 11px; }
+.pv-card dl { margin: 1px 0 0; font-size: 11.5px; line-height: 1.25; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 6px; }
+.pv-card dd a { white-space: nowrap; }
+.pv-card dt { color: var(--mut); } .pv-card dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.pv-diag { font-size: 12px; margin: 2px 0 0; padding: 1px 6px; border-left: 3px solid var(--mal); background: color-mix(in srgb, var(--mal) 8%, transparent); }
+.pv-sd { font-size: 13px; color: var(--mut); margin: 6px 0; }
 .mk-prov-caja { max-width: 860px; }
 .mk-prov td.n { min-width: 4.5em; }
 th.n { text-align: right; }
@@ -494,8 +523,9 @@ body:has(#dl[open]), body:has(#ix-dl[open]) { overflow: hidden; }
 .mk-supuesto { display: inline-block; background: var(--aviso-bg); color: var(--aviso-tx); font-size: 12px; font-weight: 600; border-radius: 4px; padding: 2px 8px; margin: 0 0 6px; }
 .mk-signos table { margin-top: 4px; font-size: 12px; max-width: 520px; }
 .mk-signos td:first-child { font: 600 13px var(--f-cifra); white-space: nowrap; width: 3.5em; }
+@media (max-width: 900px) { .mk-share { grid-template-columns: minmax(0, 1fr); } .pv-scroll { max-height: none !important; overflow: visible; } }
 @media (max-width: 820px) {
-  .mk-share, .mk-comp, .mk-quien { grid-template-columns: minmax(0, 1fr); }
+  .mk-comp, .mk-quien { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .mk-h12, .mk-barra { display: none; }
@@ -2237,12 +2267,11 @@ function pintarShare() {
         <td class="n">${esNum(a.volumen) ? entero.format(Math.round(a.volumen)) : "..."}</td></tr>`; }).join("")}</table></div>`;
   };
   caja.innerHTML = avisoSD([[nOcEmp, "empresa sin ningún dato", "empresas sin ningún dato", "f"]]) + `<div class="mk-share">
-      <div>${kpi}${ctx}${rank}</div>
+      <div>${kpi}${ctx}${rank}${s.nota ? `<p class="nota mk-limite">${esc(s.nota)}</p>` : ""}</div>
       <div class="graf"><div class="graf-cab"><h3${canCompleta !== canLista ? ` title="${esc("Canales: " + canCompleta)}"` : ""}>Share mensual de ${esc(nomProd)}${canLista ? `, ${canEt} ${esc(canLista)}` : ""}, últimos ${meses.length} meses</h3>${botonAmp("share", "Share mensual de " + nomProd + (canLista ? ", " + canEt + " " + canLista : ""))}</div>
         <div class="mk-svg" data-g="share"></div>
-        <p class="mk-fuente">Fuente: Secretaría de Energía, SESCO Downstream (datos.energia.gob.ar). Ventas en ${esc(unidad)}; excluye ventas a empresas del sector.</p>${datos}</div>
+        <p class="mk-fuente">Fuente: Secretaría de Energía, SESCO Downstream (datos.energia.gob.ar). Ventas en ${esc(unidad)}; excluye ventas a empresas del sector.</p>${datos}${pvHTML()}</div>
     </div>
-    ${s.nota ? `<p class="nota mk-limite">${esc(s.nota)}</p>` : ""}
     <h3 class="mk-sub" id="mk-pv-tit">${tituloProv()}</h3>${ctlProv}<div id="mk-pv-tab">${tabProv()}</div>
     <p class="mk-fuente">Fuente: Secretaría de Energía, SESCO Downstream (datos.energia.gob.ar). Variación en puntos porcentuales contra el mes de comparación elegido (por defecto, el mismo mes del año anterior).</p>
     <h3 class="mk-sub">De dónde viene cada línea del share</h3>
@@ -2254,6 +2283,7 @@ function pintarShare() {
     $("#mk-pv-vs").onchange = e => { M.pvs = e.target.value; rePv(); };
     $("#mk-pv-otro").onchange = e => { M.pvo = e.target.value; rePv(); };
   }
+  pvMontar();
   if (porM) caja.querySelector(".mk-share").insertAdjacentHTML("afterend", `<p class="nota mk-limite mk-nota-marca">${esc(NOTA_MARCA)}</p>`);
 }
 
@@ -2666,6 +2696,172 @@ $("#mk-out").addEventListener("click", e => {
   const el = e.target.closest("[data-amp]"), f = el && AMP.specs[el.dataset.amp];
   if (f) ampliar(f());
 });
+
+const pvHTML = () => `<div class="pv-hueco" id="mk-v" role="region" aria-label="Tarjetas por provincia"><h3 class="mk-sub">Por provincia</h3>
+        <div class="filtros">
+          <div class="mk-multi-w" id="mk-v-f-prod"></div>
+          <div class="mk-multi-w" id="mk-v-f-canal"></div>
+          <label>Período <select id="mk-v-per"><option value="mes">Un mes</option><option value="12m">Últimos 12 meses</option><option value="rango">Rango de meses</option></select></label>
+          <label id="mk-v-mes-l">Mes <input type="month" id="mk-v-mes" placeholder="AAAA-MM"></label>
+          <label id="mk-v-d-l" hidden>Desde <input type="month" id="mk-v-d" placeholder="AAAA-MM"></label>
+          <label id="mk-v-h-l" hidden>Hasta <input type="month" id="mk-v-h" placeholder="AAAA-MM"></label>
+          <label>Comparar contra <select id="mk-v-vs"><option value="anterior">Período anterior</option><option value="12m">Año anterior</option></select></label>
+          <label>Región <select id="mk-v-reg"><option value="">Todas</option><option>NOA</option><option>NEA</option><option>Cuyo</option><option>Pampeana</option><option>Patagonia</option></select></label>
+          <label>Ordenar <select id="mk-v-ord"><option value="volumen">Por volumen</option><option value="share">Por share de YPF</option><option value="delta">Por variación (peores primero)</option><option value="alfa">Alfabético</option></select></label>
+        </div>
+        <p class="nota" id="mk-v-aviso" role="status" aria-live="polite"></p>
+        <div id="mk-v-in" class="pv-scroll"><div class="explica">Calculando…</div></div></div>`;
+// ----- A3. Por provincia: una tarjeta por provincia (/api/mercado/provincias, mismos parámetros que perdidas) -----
+const PV_CLAVES = ["productos", "canales", "per", "mes", "desde", "hasta", "vs", "region", "orden"];
+const PV = { productos: ["automotrices"], canales: [], per: "mes", mes: "", desde: "", hasta: "", vs: "12m", region: "", orden: "volumen", aviso: "", r: null, pedido: null, hi: "" };
+try { const g = JSON.parse(localStorage.getItem("lub_mk_provincias") || "{}"); PV.sigue = !Object.keys(g).length; PV_CLAVES.forEach(k => { if (g[k] !== undefined && typeof g[k] === typeof PV[k]) PV[k] = g[k]; }); } catch (e) {}
+const pvGuardar = () => { try { localStorage.setItem("lub_mk_provincias", JSON.stringify(Object.fromEntries(PV_CLAVES.map(k => [k, PV[k]])))); } catch (e) {} };
+const MES_OK = /^\d{4}-(0[1-9]|1[0-2])$/;
+const pvLargo = (d, h) => (+h.slice(0, 4) - +d.slice(0, 4)) * 12 + +h.slice(5, 7) - +d.slice(5, 7) + 1;
+
+function pvQuery() {
+  let desde, hasta;
+  if (PV.per === "12m") { hasta = PV.hi; desde = mesAnt(hasta, 11); }
+  else if (PV.per === "mes") desde = hasta = PV.mes;
+  else { desde = PV.desde; hasta = PV.hasta; }
+  let vs = PV.vs;
+  PV.aviso = "";
+  if (vs === "12m" && pvLargo(desde, hasta) > 12) { vs = "anterior"; PV.aviso = "El mismo período del año anterior solo sirve hasta 12 meses de largo: se compara contra el período anterior."; }
+  return `mercado/provincias?producto=${encodeURIComponent(PV.productos.join(","))}${lst("canal", PV.canales)}&desde=${desde}&hasta=${hasta}&vs=${vs}`;
+}
+function pvFiltros() {
+  const op = PV.r?.opciones?.canales || [];
+  pintarMulti("mk-v-f-prod", multiHTML("mk-v-f-prod-x", "Producto", Object.entries(PRODUCTOS_SE), v => PV.productos.includes(v), rotProd(PV.productos), AVISO_GRASAS));
+  pintarMulti("mk-v-f-canal", multiHTML("mk-v-f-canal-x", "Canal", (op.length ? op : PV.canales).map(c => [c, c]), v => !PV.canales.length || PV.canales.includes(v), rotPerd(PV.canales, "canales"), ""));
+  $("#mk-v-per").value = PV.per; $("#mk-v-vs").value = PV.vs; $("#mk-v-reg").value = PV.region; $("#mk-v-ord").value = PV.orden;
+  $("#mk-v-mes-l").hidden = PV.per !== "mes"; $("#mk-v-d-l").hidden = $("#mk-v-h-l").hidden = PV.per !== "rango";
+  $("#mk-v-mes").value = PV.mes; $("#mk-v-d").value = PV.desde; $("#mk-v-h").value = PV.hasta;
+  for (const id of ["#mk-v-mes", "#mk-v-d", "#mk-v-h"]) { const i = $(id); i.max = PV.hi || ""; i.min = PV.r?.primer_mes || ""; }   // solo los meses con dato
+}
+function pvMontar() {
+  PV.hi = M.r?.actualizado?.energia || "";
+  if (PV.sigue && !PV.r) { PV.productos = [...M.productos]; PV.canales = [...M.canales]; }   // sin preferencia guardada, sigue lo elegido arriba
+  if (!MES_OK.test(PV.mes) || (PV.hi && PV.mes > PV.hi)) PV.mes = PV.hi;
+  if (!MES_OK.test(PV.hasta) || (PV.hi && PV.hasta > PV.hi)) PV.hasta = PV.hi;
+  if (!MES_OK.test(PV.desde) || PV.desde > PV.hasta) PV.desde = PV.hasta ? mesAnt(PV.hasta, 5) : "";
+  pvFiltros();
+  $("#mk-v-f-prod").onchange = e => {
+    const [p, av] = nuevoProd(PV.productos, e.target.dataset.v, e.target.checked);
+    if (!p.length || p.join() === PV.productos.join()) { PV.aviso = av; return pvFiltros(); }
+    PV.productos = p; PV.canales = []; pvPedir();
+  };
+  $("#mk-v-f-canal").onchange = e => {
+    const c = nuevaSel(PV.canales, PV.r?.opciones?.canales || [], e.target.dataset.v, e.target.checked);
+    if (!c || c.join() === PV.canales.join()) return pvFiltros();
+    PV.canales = c; pvPedir();
+  };
+  const leer = (id, k) => { const v = $(id).value; if (MES_OK.test(v)) PV[k] = v; else $(id).value = PV[k]; };
+  $("#mk-v-per").onchange = e => { PV.per = e.target.value; pvPedir(); };
+  $("#mk-v-vs").onchange = e => { PV.vs = e.target.value; pvPedir(); };
+  $("#mk-v-mes").onchange = () => { leer("#mk-v-mes", "mes"); pvPedir(); };
+  $("#mk-v-d").onchange = () => { leer("#mk-v-d", "desde"); if (PV.desde > PV.hasta) PV.hasta = PV.desde; pvPedir(); };
+  $("#mk-v-h").onchange = () => { leer("#mk-v-h", "hasta"); if (PV.desde > PV.hasta) PV.desde = PV.hasta; pvPedir(); };
+  $("#mk-v-reg").onchange = e => { PV.region = e.target.value; pvGuardar(); pvPintar(); };   // región y orden se resuelven en el cliente: no vuelven a pedir
+  $("#mk-v-ord").onchange = e => { PV.orden = e.target.value; pvGuardar(); pvPintar(); };
+  if (PV.r) pvPintar(); else pvPedir();
+}
+// el hueco mide lo que la tabla de empresas y su nota: las tarjetas scrollean adentro; apilado (<900 px) fluye entero
+function pvAjustar() {
+  const h = $("#mk-v"), sc = $("#mk-v-in");
+  if (!h || !sc) return;
+  sc.style.maxHeight = "";
+  const col = h.closest(".mk-share"), izq = col?.firstElementChild;
+  if (window.ResizeObserver && izq && pvAjustar.el !== izq) { pvAjustar.ro?.disconnect(); pvAjustar.ro = new ResizeObserver(() => pvAjustar()); pvAjustar.ro.observe(pvAjustar.el = izq); }   // se engancha también apilado: así cruzar los 900 px recalcula
+  if (!izq || getComputedStyle(col).gridTemplateColumns.split(" ").length < 2) return;
+  const libre = izq.getBoundingClientRect().bottom - sc.getBoundingClientRect().top;
+  // el bloque termina donde termina la columna izquierda: no queda hueco de ningún lado. Si la tarjeta no entera, se ve parcial y scrollea;
+  // el piso (160 px) solo evita una ventana inservible cuando la tabla es cortísima
+  sc.style.maxHeight = Math.max(160, libre) + "px";
+}
+addEventListener("resize", () => { pvAjustar(); requestAnimationFrame(pvAjustar); });   // la segunda pasada toma el layout ya reflujado
+async function pvPedir() {
+  const caja = $("#mk-v-in");
+  if (!caja) return;
+  pvGuardar();
+  const ruta = pvQuery(), mio = PV.pedido = {};
+  caja.setAttribute("aria-busy", "true");
+  let r;
+  try {
+    const x = await fetch(location.origin + "/api/" + ruta, { credentials: "same-origin" });
+    const j = await x.json().catch(() => ({}));
+    if (!x.ok) throw new Error(j.error || "HTTP " + x.status);
+    r = j;
+  } catch (e) {
+    if (mio !== PV.pedido) return;
+    caja.removeAttribute("aria-busy");
+    pvFiltros();
+    $("#mk-v-aviso").textContent = PV.aviso;
+    return caja.innerHTML = `<div class="explica">No se pudo calcular por provincia (${esc(e.message)}). Probá otro período o producto.</div>`;
+  }
+  if (mio !== PV.pedido) return;
+  PV.r = r;
+  pvFiltros();
+  pvPintar();
+}
+function pvSpark(serie, meses) {
+  const vs = serie.filter(esNum);
+  if (vs.length < 2) return `<span class="vacio">sin serie</span>`;
+  const W = 120, H = 30, y0 = Math.min(...vs), y1 = Math.max(...vs), rg = y1 - y0 || 0.01;
+  const X = i => (i / (serie.length - 1) * W).toFixed(1), Y = v => (H - 3 - (v - y0) / rg * (H - 6)).toFixed(1);
+  let s = "", tramo = [];
+  const cerrar = () => { if (tramo.length > 1) s += `<polyline fill="none" stroke="var(--ypf)" stroke-width="1.6" vector-effect="non-scaling-stroke" points="${tramo.join(" ")}"/>`; tramo = []; };
+  serie.forEach((v, i) => { if (esNum(v)) tramo.push(X(i) + "," + Y(v)); else cerrar(); });
+  cerrar();
+  const t = `Share de YPF mes a mes, ${mesCorto(meses[0])} a ${mesCorto(meses.at(-1))} (un hueco = mes sin dato)`;
+  return `<svg class="pv-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t)}"><title>${esc(t)}</title>${s}</svg>`;
+}
+const pvVar = v => esNum(v) ? `<span class="${v > 0 ? "sube" : v < 0 ? "baja" : "neutro"}"><span aria-hidden="true">${flecha(v)} </span>${signo(v)}${dec1.format(Math.abs(v))} %</span>` : "";
+const pvPP = v => esNum(v) ? `<span class="${v > 0 ? "sube" : v < 0 ? "baja" : "neutro"}"><span aria-hidden="true">${flecha(v)} </span>${pp(v)}</span>` : `<span class="vacio" title="falta uno de los dos extremos">...</span>`;
+
+function pvTarjeta(p, r) {
+  const u = r.unidad, per = rangoMes(r.periodo_t), per0 = rangoMes(r.periodo_t0), ult = r.periodo_t[1];
+  const fi = (extra = {}) => ({ producto: r.productos.join(","), canal: PV.canales, provincia: p.provincia, desde: r.periodo_t0[0], hasta: r.periodo_t[1], ...extra });
+  const cab = `<div class="pv-cab"><h4 title="${esc(p.nombre)}">${esc(p.nombre)}</h4><span class="badge" title="Región (criterio INDEC)">${esc(p.region)}</span></div>`;
+  if (p.estado === "sin dato" || p.estado === "sin dato YPF") {
+    const motivo = p.estado === "sin dato" ? `Sin dato en ${esc(per)} o en ${esc(per0)}: no hay ventas declaradas en uno de los dos períodos con este filtro.`
+      : `YPF sin dato (${esc(p.ypf_flag || "no declaró en uno de los dos períodos")}): no se calcula share ni variación.`;
+    return `<article class="pv-card" data-iso="${esc(p.iso)}">${cab}<p class="pv-sd">${motivo}</p>
+      ${p.total_t ? `<dl><dt>Total provincia</dt><dd>${num(p.total_t)} ${esc(u)} ${verFilas(fi())}</dd></dl>` : ""}</article>`;
+  }
+  const c = p.competidor_principal, g = p.mayor_ganador;
+  const chico = p.estado === "volumen chico" ? `<p class="mk-supuesto" style="margin:0">Volumen chico: no se rankea por variación.</p>` : "";
+  return `<article class="pv-card" data-iso="${esc(p.iso)}">${cab}
+    <p class="pv-share" title="Share de YPF en ${esc(per)}: ${num(p.ypf_t)} de ${num(p.total_t)} ${esc(u)} que declaran las empresas">${pct(p.s_t)}<small>${pvPP(p.delta_pp)}</small></p>
+    <div class="mk-fuente" style="margin:0">contra ${pct(p.s_t0)} en ${esc(per0)}</div>
+    ${pvSpark(p.serie, r.serie_meses)}
+    ${chico}${p.diagnostico ? `<p class="pv-diag"><b>${esc(p.diagnostico)}</b></p>` : ""}
+    <dl>
+      <dt>Volumen YPF</dt><dd>${num(p.ypf_t)} ${esc(u)} ${pvVar(p.var_ypf_pct)} ${verFilas(fi({ empresa: "YPF" }))}</dd>
+      <dt>Total provincia</dt><dd>${num(p.total_t)} ${esc(u)} ${pvVar(p.var_total_pct)} ${verFilas(fi())}</dd>
+      <dt>Ranking de YPF</dt><dd>${esNum(p.ranking_ypf) ? `#${p.ranking_ypf} de ${p.n_empresas}` : "..."}</dd>
+      <dt>Principal competidor</dt><dd>${c ? `${etq(c.empresa, r.origenes, ult)} ${pct(c.s_t)} ${pvPP(c.delta_pp)} ${verFilas(fi({ empresa: c.empresa }))}` : `<span class="vacio">ninguno declara</span>`}</dd>
+      <dt>Ganó más share</dt><dd>${g ? `${etq(g.empresa, r.origenes, ult)} ${pvPP(g.delta_pp)} ${verFilas(fi({ empresa: g.empresa }))}` : `<span class="vacio">ningún competidor ganó</span>`}</dd>
+    </dl></article>`;
+}
+function pvPintar() {
+  const r = PV.r, caja = $("#mk-v-in");
+  if (!caja || !r) return;
+  caja.removeAttribute("aria-busy");
+  $("#mk-v-aviso").textContent = PV.aviso;
+  requestAnimationFrame(pvAjustar);
+  if (!r.provincias.length) return caja.innerHTML = `<div class="explica">Todavía no hay ventas de la Secretaría para ${esc(r.producto)}.</div>`;
+  const nulo = (a, b) => a == null ? (b == null ? 0 : 1) : b == null ? -1 : 0;   // los sin dato van al final
+  const ok = x => x.estado === "ok" ? x.delta_pp : null;   // volumen chico no se rankea por Δpp
+  const ord = { volumen: (a, b) => nulo(a.total_t || null, b.total_t || null) || (b.total_t - a.total_t), share: (a, b) => nulo(a.s_t, b.s_t) || (b.s_t - a.s_t),
+    delta: (a, b) => nulo(ok(a), ok(b)) || (ok(a) - ok(b)), alfa: () => 0 }[PV.orden];
+  const ps = r.provincias.filter(p => !PV.region || p.region === PV.region).sort((a, b) => ord(a, b) || a.nombre.localeCompare(b.nombre, "es"));
+  const resumen = `${r.producto} · ${rangoMes(r.periodo_t)} contra ${rangoMes(r.periodo_t0)} · ${ps.length} ${ps.length === 1 ? "provincia" : "provincias"}${PV.region ? " de " + PV.region : ""}${PV.canales.length ? " · canal " + PV.canales.join(", ") : ""}`;
+  caja.innerHTML = `<p class="mk-resumen" title="${esc(resumen)}">${esc(resumen)}</p>
+    ${ps.length ? `<div class="pv-grid">${ps.map(p => pvTarjeta(p, r)).join("")}</div>` : `<div class="explica">Ninguna provincia en esa región.</div>`}
+    ${r.excluidas.length ? `<p class="nota">Filas de la Secretaría que no son una provincia (${esc(r.excluidas.map(x => x.provincia).join(", "))}) no tienen tarjeta; en esta selección suman ${num(r.excluidas.reduce((s, x) => s + x.volumen_t, 0))} ${esc(r.unidad)}.</p>` : ""}
+    <p class="nota mk-limite">${esc(r.nota.declarantes)} ${esc(r.nota.sell_in)} ${esc(r.nota.nulos)} Un segmento con menos de ${num(r.min)} ${esc(r.unidad)} se marca como volumen chico y no se rankea por variación.</p>
+    <p class="mk-fuente">Fuente: Secretaría de Energía, SESCO Downstream (datos.energia.gob.ar). Ranking y principal competidor: por volumen del período; «ganó más share» es el competidor que más sumó en pp (de los que declaran en los dos períodos). La línea es el share mensual de YPF de los últimos ${r.serie_meses.length} meses que terminan en ${esc(mesCorto(r.periodo_t[1]))}.</p>`;
+}
 
 // ----- A2. ¿Dónde perdemos share? (/api/mercado/perdidas) -----
 const PD = { productos: ["automotrices"], canales: [], provincias: [], aviso: "", ventana: "12m", desde: "", hasta: "", vsModo: "anterior", vsDesde: "", vsHasta: "", min: "", r: null, pedido: null, sel: null, todas: false, dpTodas: false };
@@ -3390,7 +3586,7 @@ function ir(hash) {
   if (!vistas[tab] || (tab === "producto" && !pid)) tab = hash = "visualizador";
   const nav = tab === "producto" ? "visualizador" : tab;
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === nav));
-  document.querySelectorAll("main section").forEach(s => s.hidden = s.id !== tab);
+  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== tab);   // solo las pestañas: una sección anidada no se esconde
   notaPais(tab); ubicarBarra(tab);
   if (tab !== "mapa") mp3dCerrar();
   if (tab !== "indice") ix3dCerrar();   // libera la GPU al salir de la vista
