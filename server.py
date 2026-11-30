@@ -2,7 +2,7 @@
 
 Los datos se leen al arrancar y, fuera de Render, se recargan solos (hilo cada LUB_RECARGA_MIN minutos, 5 por defecto, 0 = no)
 cuando cambia el commit de HEAD del clon; también cambian con POST /api/cargar (relevamientos de Grok).
-Uso: python server.py         (PORT, LUB_CLAVE, LUB_DATOS, LUB_RECARGA_MIN opcionales; siempre 127.0.0.1 salvo en Render)
+Uso: python server.py         (PORT, LUB_SESION_SECRETO, LUB_DATOS, LUB_RECARGA_MIN opcionales; siempre 127.0.0.1 salvo en Render)
      python server.py test    (asserts, tiene que dar OK)
 """
 import base64
@@ -25,6 +25,7 @@ import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from statistics import median, quantiles
@@ -2257,21 +2258,130 @@ def calcular(d, hoy=None):
     }
 
 
-def autorizado(headers, clave):
-    if not clave:
-        return True
-    k = clave.encode()
-    key = headers.get("X-API-Key")
-    if key and hmac.compare_digest(key.encode(), k):
-        return True
-    auth = headers.get("Authorization", "")
-    if auth[:6].lower() == "basic ":
-        try:
-            usuario_clave = base64.b64decode(auth[6:].strip(), validate=True).decode()
-        except ValueError:
+# ---------- usuarios y sesión (decisión del usuario, 2026-11-30): login con usuario y contraseña, sin clave suelta ----------
+ROLES = ("admin", "usuario")
+SOLO_ADMIN = ("fuentes", "cobertura", "grok", "grok_sitios", "sin_match")  # /api/* que un `usuario` no puede leer (y POST /api/cargar)
+COOKIE, SESION_SEG, PBKDF2_ITER = "lub_sesion", 12 * 3600, 600_000
+FALLOS_MAX, FALLOS_SEG = 5, 15 * 60
+RX_USUARIO = re.compile(r"[A-Z0-9_]{1,32}")
+
+
+def hash_clave(clave, iteraciones=PBKDF2_ITER, sal=None):
+    sal = sal or os.urandom(16)
+    h = hashlib.pbkdf2_hmac("sha256", clave.encode(), sal, iteraciones)
+    return f"pbkdf2_sha256${iteraciones}${base64.b64encode(sal).decode()}${base64.b64encode(h).decode()}"
+
+
+def verificar_clave(clave, guardado):
+    """Las iteraciones salen del propio hash guardado. Cualquier formato roto o clave no codificable = False."""
+    try:
+        alg, it, sal, h = guardado.split("$")
+        it, esperado = int(it), base64.b64decode(h, validate=True)
+        if alg != "pbkdf2_sha256" or not 1 <= it <= 10_000_000 or not esperado:
             return False
-        return hmac.compare_digest(usuario_clave.partition(":")[2].encode(), k)
-    return False
+        calc = hashlib.pbkdf2_hmac("sha256", clave.encode(), base64.b64decode(sal, validate=True), it, len(esperado))
+    except ValueError:
+        return False
+    return hmac.compare_digest(calc, esperado)
+
+
+def leer_usuarios(carpeta):
+    """seed/usuarios.csv (usuario,rol,hash) del CÓDIGO (no de LUB_DATOS) → {USUARIO: (rol, hash)}. Sin archivo = nadie entra."""
+    out = {}
+    try:
+        with open(Path(carpeta) / "seed" / "usuarios.csv", encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                if r.get("rol") in ROLES and r.get("usuario") and r.get("hash"):
+                    out[r["usuario"].strip().upper()] = (r["rol"], r["hash"])
+    except OSError:
+        pass
+    return out
+
+
+_HASH_FALSO = []
+
+
+def autenticar(usuarios, usuario, clave):
+    """(USUARIO, rol) o None. El usuario no distingue mayúsculas; la contraseña sí. Un usuario inexistente gasta el mismo PBKDF2 (no filtra cuáles existen)."""
+    nombre = (usuario or "").strip().upper()
+    rol, h = usuarios.get(nombre, (None, None))
+    if h is None and not _HASH_FALSO:
+        _HASH_FALSO.append(hash_clave("x"))
+    ok = verificar_clave(clave or "", h or _HASH_FALSO[0])
+    return (nombre, rol) if rol and ok else None
+
+
+def firmar_sesion(usuario, rol, secreto, ahora=None):
+    exp = int((time.time() if ahora is None else ahora) + SESION_SEG)
+    p = base64.urlsafe_b64encode(f"{usuario}|{rol}|{exp}".encode()).decode().rstrip("=")
+    return p + "." + hmac.new(secreto, p.encode(), hashlib.sha256).hexdigest()
+
+
+def leer_sesion(valor, secreto, ahora=None):
+    """(usuario, rol) si la cookie está firmada por este server y no venció; si no, None."""
+    try:
+        p, firma = valor.rsplit(".", 1)
+        if not hmac.compare_digest(firma.encode(), hmac.new(secreto, p.encode(), hashlib.sha256).hexdigest().encode()):
+            return None
+        usuario, rol, exp = base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)).decode().split("|")
+        if rol not in ROLES or int(exp) <= (time.time() if ahora is None else ahora):
+            return None
+    except ValueError:
+        return None
+    return usuario, rol
+
+
+class Freno:
+    """Fuerza bruta: FALLOS_MAX fallos de una IP en FALLOS_SEG la bloquean FALLOS_SEG. En memoria (Render free no tiene disco)."""
+    def __init__(self):
+        self.fallos, self.bloq, self.lock = {}, {}, threading.Lock()
+
+    def espera(self, ip, ahora=None):
+        """Segundos que le faltan a una IP bloqueada (0 = puede intentar)."""
+        ahora = time.time() if ahora is None else ahora
+        with self.lock:
+            return max(0, int(self.bloq.get(ip, 0) - ahora) + 1) if self.bloq.get(ip, 0) > ahora else 0
+
+    def fallo(self, ip, ahora=None):
+        ahora = time.time() if ahora is None else ahora
+        with self.lock:
+            if len(self.fallos) > 5000:  # poda: sin tope la memoria crece con IPs que fallaron una vez
+                self.fallos = {k: v for k, v in self.fallos.items() if v and v[-1] > ahora - FALLOS_SEG}
+                self.bloq = {k: v for k, v in self.bloq.items() if v > ahora}
+            f = [t for t in self.fallos.get(ip, []) if t > ahora - FALLOS_SEG] + [ahora]
+            self.fallos[ip] = f
+            if len(f) >= FALLOS_MAX:
+                self.bloq[ip], self.fallos[ip] = ahora + FALLOS_SEG, []
+
+    def ok(self, ip):
+        with self.lock:
+            self.fallos.pop(ip, None)
+
+
+FRENO = Freno()
+
+
+def usuario_cli(argv):
+    """python server.py usuario <NOMBRE> <admin|usuario>: pide la contraseña (dos veces, sin eco) y crea o actualiza la fila de seed/usuarios.csv."""
+    import getpass
+    if len(argv) != 3 or argv[2] not in ROLES or not RX_USUARIO.fullmatch(argv[1].upper()):
+        sys.exit("uso: python server.py usuario <NOMBRE (letras, números y _)> <admin|usuario>")
+    clave = getpass.getpass("Contraseña: ")
+    if not clave or clave != getpass.getpass("Repetir la contraseña: "):
+        sys.exit("vacía o no coinciden: no se cambió nada")
+    n = guardar_usuario(RAIZ, argv[1], argv[2], hash_clave(clave))
+    print(f"{argv[1].upper()} ({argv[2]}) guardado en seed/usuarios.csv; los usuarios son {n}. Un login nuevo ya usa la contraseña; las sesiones abiertas siguen hasta vencer.")
+
+
+def guardar_usuario(carpeta, usuario, rol, hash_):
+    ruta = Path(carpeta) / "seed" / "usuarios.csv"
+    u = leer_usuarios(carpeta)
+    u[usuario.strip().upper()] = (rol, hash_)
+    ruta.parent.mkdir(exist_ok=True)
+    tmp = ruta.with_suffix(".tmp")
+    tmp.write_text("usuario,rol,hash\n" + "".join(f"{n},{r},{h}\n" for n, (r, h) in sorted(u.items())), encoding="utf-8", newline="")
+    os.replace(tmp, ruta)
+    return len(u)
 
 
 def a_csv(nombre, filas):
@@ -2283,15 +2393,6 @@ def a_csv(nombre, filas):
 
 
 # ---------- carga de relevamientos de Grok (POST /api/cargar) ----------
-def autorizado_carga(headers, clave, clave_carga):
-    """Única escritura: la lectura es abierta, esto no. La clave de carga solo sirve para cargar; la principal también.
-    Sin ninguna clave configurada no se carga (no hay modo abierto para escribir)."""
-    k = headers.get("X-Carga-Clave")
-    if clave_carga and k and hmac.compare_digest(k.encode(), clave_carga.encode()):
-        return True
-    return bool(clave) and autorizado(headers, clave)
-
-
 def pos(s):
     x = num(s)
     return x if x is not None and math.isfinite(x) and x > 0 else None
@@ -2512,13 +2613,15 @@ def procesar_carga(d, raiz, texto, hoy=None, ahora=None):
 MEDIA = {".mp4": "video/mp4", ".jpg": "image/jpeg"}
 
 
-def pagina(index, site):
+def pagina(index, site, sesion=None):
     """index.html con `__V__` = hash corto de los .js propios de site/ (no vendor/): Cloudflare cachea los .js 4 h
-    aunque el server diga 60 s, así que la URL tiene que cambiar con el contenido. Se calcula por pedido (son ~100 KB)."""
+    aunque el server diga 60 s, así que la URL tiene que cambiar con el contenido. Se calcula por pedido (son ~100 KB).
+    `__SESION__` = {usuario, rol} de quien pide (solo decide qué muestra el visor; la autorización real es de la API)."""
     h = hashlib.sha1()
     for f in sorted([*site.glob("*.js"), *site.glob("*.mjs")]):
         h.update(f.name.encode() + f.read_bytes())
-    html = index.read_bytes().replace(b"__V__", h.hexdigest()[:10].encode())
+    yo = json.dumps({"usuario": sesion[0], "rol": sesion[1]} if sesion else None).replace("<", "\\u003c")
+    html = index.read_bytes().replace(b"__V__", h.hexdigest()[:10].encode()).replace(b"__SESION__", yo.encode())
     if modo_cloudera():
         t = html.decode()
         t = re.sub(r'<button role="tab" data-tab="cargar">Cargar</button>\s*', "", t)
@@ -2542,8 +2645,8 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ""
     datos = None  # cargar()
     calc = None   # calcular()
-    clave = None
-    clave_carga = ""
+    usuarios = {}   # leer_usuarios(RAIZ)
+    secreto = b""   # firma de las cookies de sesión
     firma = ""    # firma_datos() de lo cargado
     raiz = RAIZ
     candado = threading.Lock()
@@ -2558,7 +2661,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(cuerpo)))
         if not any(k == "Cache-Control" for k, _ in extra):
             self.send_header("Cache-Control", "no-store")
-        self.send_header("Vary", "Accept-Encoding, Authorization, X-API-Key")
+        self.send_header("Vary", "Accept-Encoding, Cookie")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Robots-Tag", "noindex, nofollow")
         for k, v in extra:
@@ -2566,8 +2669,55 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(cuerpo)
 
-    def json(self, codigo, obj):
-        self.enviar(codigo, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+    def json(self, codigo, obj, extra=()):
+        self.enviar(codigo, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8", extra)
+
+    def ip(self):
+        """IP del cliente: la de CF-Connecting-IP / X-Forwarded-For solo si la request viene de un proxy (Render o el túnel en loopback); si no, la del socket."""
+        peer = self.client_address[0]
+        if os.environ.get("RENDER") or peer in ("127.0.0.1", "::1"):
+            ip = self.headers.get("CF-Connecting-IP") or self.headers.get("X-Forwarded-For", "").split(",")[-1].strip()  # el último XFF lo puso el proxy más cercano
+            if ip:
+                return ip[:64]
+        return peer
+
+    def sesion(self):
+        """(usuario, rol) de la cookie firmada, si el usuario sigue existiendo con ese rol; si no, None."""
+        try:
+            m = SimpleCookie(self.headers.get("Cookie", "")).get(COOKIE)
+        except CookieError:
+            return None
+        s = leer_sesion(m.value, self.secreto) if m else None
+        return s if s and self.usuarios.get(s[0], (None,))[0] == s[1] else None
+
+    def cookie(self, valor, seg):
+        seguro = "; Secure" if self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https" else ""
+        return ("Set-Cookie", f"{COOKIE}={valor}; Path=/; Max-Age={seg}; HttpOnly; SameSite=Lax{seguro}")
+
+    def login(self):
+        ip = self.ip()
+        espera = FRENO.espera(ip)
+        if espera:
+            return self.json(429, {"error": "demasiados intentos fallidos; probá de nuevo más tarde"}, [("Retry-After", str(espera))])
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 4096:
+            return self.json(413, {"error": "pedido demasiado grande"})
+        cuerpo = self.rfile.read(n).decode("utf-8", "replace")
+        try:
+            if self.headers.get("Content-Type", "").split(";")[0].strip().lower() == "application/json":
+                f = json.loads(cuerpo)
+                f = f if isinstance(f, dict) else {}
+            else:
+                f = {k: v[0] for k, v in parse_qs(cuerpo).items()}
+        except ValueError:
+            f = {}
+        usuario, clave = f.get("usuario"), f.get("contrasena")
+        yo = autenticar(self.usuarios, usuario, clave) if isinstance(usuario, str) and isinstance(clave, str) else None
+        if not yo:
+            FRENO.fallo(ip)
+            return self.json(401, {"error": "usuario o contraseña incorrectos"})
+        FRENO.ok(ip)
+        self.json(200, {"usuario": yo[0], "rol": yo[1]}, [self.cookie(firmar_sesion(yo[0], yo[1], self.secreto), SESION_SEG)])
 
     def do_GET(self):
         u = urlsplit(self.path)
@@ -2577,7 +2727,8 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/robots.txt":  # lectura abierta (decisión 2026-11-19): que al menos no la indexen
             return self.enviar(200, b"User-agent: *\nDisallow: /\n", "text/plain; charset=utf-8")
         if u.path in ("/", "/index.html"):  # solo se sirve este archivo: no hay path traversal posible
-            return self.enviar(200, pagina(INDEX, SITE), "text/html; charset=utf-8")
+            s = self.sesion()  # sin sesión, la pantalla de login (el visor no sale del server)
+            return self.enviar(200, pagina(INDEX, SITE, s) if s else (SITE / "login.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/ml-callback":  # Redirect URI de la app de ML: solo muestra la dirección para pegarla en `ml.py autorizar`
             return self.enviar(200, (SITE / "ml-callback.html").read_bytes(), "text/html; charset=utf-8", [("Cache-Control", "no-store")])
         if u.path in ("/favicon.svg", "/favicon.ico"):  # el navegador pide .ico por defecto: se le da el mismo SVG
@@ -2602,6 +2753,14 @@ class Handler(BaseHTTPRequestHandler):
         if not u.path.startswith("/api/"):
             return self.json(404, {"error": "no existe"})
         nombre = u.path[5:]
+        if not (nombre.startswith("bi/") or nombre == "bajada.zip"):  # abiertas a propósito: Power BI y el Job de Cloudera no tienen sesión
+            s = self.sesion()
+            if not s:
+                return self.json(401, {"error": "hace falta iniciar sesión"})
+            if nombre == "yo":
+                return self.json(200, {"usuario": s[0], "rol": s[1]})
+            if nombre in SOLO_ADMIN and s[1] != "admin":
+                return self.json(403, {"error": "solo para el rol admin"})
         if modo_cloudera() and nombre in ("grok", "grok_sitios"):  # sin carga de relevamientos en el visor de Cloudera
             return self.json(404, {"error": "no existe"})
         if nombre == "fx":  # cotizaciones disponibles de una moneda (alimenta el selector de fecha del visor)
@@ -2896,10 +3055,18 @@ class Handler(BaseHTTPRequestHandler):
         self.enviar(200, b"\xef\xbb\xbf" + a_csv("mercado_filas", filas_se(d, prod, canal, prov, emp, desde, hasta)), "text/csv; charset=utf-8")
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/api/cargar":
+        ruta = urlsplit(self.path).path
+        if ruta == "/login":
+            return self.login()
+        if ruta == "/logout":
+            return self.json(200, {"ok": True}, [self.cookie("", 0)])
+        if ruta != "/api/cargar":
             return self.json(404, {"error": "no existe"})
-        if not autorizado_carga(self.headers, self.clave, self.clave_carga):
-            return self.json(401, {"error": "falta clave: header X-Carga-Clave (o la principal en X-API-Key)"})
+        s = self.sesion()
+        if not s:
+            return self.json(401, {"error": "hace falta iniciar sesión"})
+        if s[1] != "admin":
+            return self.json(403, {"error": "solo para el rol admin"})
         n = int(self.headers.get("Content-Length") or 0)
         if n > MAX_BYTES:
             return self.json(413, {"error": "carga demasiado grande"})
@@ -3358,16 +3525,43 @@ def demo():
     sd[ID_AGRO] = sd[ID_AGRO][1:]                                                           # 2023 incompleto: sin base, todo null
     assert all(r["valor"] is None for r in compuestos(dc, sd)["demanda_potencial"])
 
-    def b(s):
-        return {"Authorization": "Basic " + base64.b64encode(s.encode()).decode()}
-    assert autorizado({}, None) and autorizado({}, "")
-    assert autorizado({"X-API-Key": "s3cr3t"}, "s3cr3t")
-    assert not autorizado({"X-API-Key": "s3cr3"}, "s3cr3t")
-    assert not autorizado({}, "s3cr3t")
-    assert autorizado(b("cualquiera:s3cr3t"), "s3cr3t")
-    assert not autorizado(b("s3cr3t:otra"), "s3cr3t")
-    assert not autorizado({"Authorization": "Basic %%%"}, "s3cr3t")
-    assert not autorizado({"X-API-Key": "ñ"}, "s3cr3t")
+    # ---------- usuarios, sesión y freno (sin red) ----------
+    h1 = hash_clave("Clave1", 1000)
+    assert h1.startswith("pbkdf2_sha256$1000$") and "Clave1" not in h1 and h1 != hash_clave("Clave1", 1000)   # sal propia por hash
+    assert verificar_clave("Clave1", h1) and not verificar_clave("clave1", h1) and not verificar_clave("", h1) and not verificar_clave("Clave1x", h1)
+    assert not verificar_clave("Clave1", "basura") and not verificar_clave("Clave1", "a$b$c$d") and not verificar_clave("Clave1", "pbkdf2_sha256$0$AA==$AA==")
+    assert verificar_clave("x", hash_clave("x")) and hash_clave("x").split("$")[1] == str(PBKDF2_ITER) and PBKDF2_ITER >= 600_000   # las iteraciones reales
+    us1 = {"ADMIN": ("admin", h1)}
+    assert autenticar(us1, "admin", "Clave1") == ("ADMIN", "admin") and autenticar(us1, " Admin ", "Clave1") == ("ADMIN", "admin")   # el usuario no distingue mayúsculas
+    assert autenticar(us1, "ADMIN", "clave1") is None and autenticar(us1, "NADIE", "Clave1") is None and autenticar(us1, None, None) is None   # la contraseña sí
+    sec = b"secreto-de-prueba"
+    ck = firmar_sesion("RTIC", "usuario", sec)
+    assert leer_sesion(ck, sec) == ("RTIC", "usuario") and leer_sesion(ck, b"otro") is None
+    pl, fi = ck.rsplit(".", 1)
+    alt = base64.urlsafe_b64encode(b"RTIC|admin|9999999999").decode().rstrip("=")
+    assert leer_sesion(alt + "." + fi, sec) is None and leer_sesion(pl + "." + "0" * 64, sec) is None   # alterada: ni el rol ni la firma
+    assert leer_sesion(firmar_sesion("RTIC", "usuario", sec, ahora=time.time() - SESION_SEG - 5), sec) is None   # vencida
+    assert leer_sesion(firmar_sesion("RTIC", "usuario", sec, ahora=time.time() - SESION_SEG + 60), sec) is not None
+    assert leer_sesion("", sec) is None and leer_sesion("x", sec) is None and leer_sesion("a.b", sec) is None
+    fr = Freno()
+    for t in range(4):
+        fr.fallo("1.1.1.1", ahora=1000 + t)
+    assert fr.espera("1.1.1.1", ahora=1010) == 0
+    fr.fallo("1.1.1.1", ahora=1010)
+    assert fr.espera("1.1.1.1", ahora=1011) > 0 and fr.espera("2.2.2.2", ahora=1011) == 0 and fr.espera("1.1.1.1", ahora=1010 + FALLOS_SEG + 1) == 0
+    fr.fallo("3.3.3.3", ahora=1000)
+    fr.ok("3.3.3.3")
+    assert not fr.fallos.get("3.3.3.3")
+    with tempfile.TemporaryDirectory() as td:
+        n = guardar_usuario(td, "rtic", "usuario", h1)
+        n = guardar_usuario(td, "ADMIN", "admin", h1)
+        n = guardar_usuario(td, "Rtic", "admin", h1)   # actualiza, no duplica
+        assert n == 2 and leer_usuarios(td) == {"ADMIN": ("admin", h1), "RTIC": ("admin", h1)} and leer_usuarios(td + "/nada") == {}
+    assert set(leer_usuarios(RAIZ)) >= {"ADMIN", "RTIC", "COMERCIAL"} and {r for r, _ in leer_usuarios(RAIZ).values()} == {"admin", "usuario"}
+    assert autenticar(leer_usuarios(RAIZ), "admin", "ADMIN") == ("ADMIN", "admin") and autenticar(leer_usuarios(RAIZ), "rtic", "RTIC") == ("RTIC", "usuario")
+    assert autenticar(leer_usuarios(RAIZ), "COMERCIAL", "COMERCIAL") == ("COMERCIAL", "usuario") and autenticar(leer_usuarios(RAIZ), "ADMIN", "RTIC") is None
+    filas_u = list(csv.DictReader(open(RAIZ / "seed" / "usuarios.csv", encoding="utf-8")))
+    assert len(filas_u) >= 3 and all(r["hash"].startswith("pbkdf2_sha256$") and int(r["hash"].split("$")[1]) >= 600_000 and r["rol"] in ROLES for r in filas_u)   # ninguna contraseña en claro
 
     # ---------- provincias, reventa y cobertura (sin red ni archivos) ----------
     dp = {"productos": [P("ypf-a", "YPF"), P("ypf-b", "YPF"), P("shell-s", "Shell"), P("gulf-g", "Gulf")],
@@ -3531,15 +3725,21 @@ def demo():
     assert vu["precio_litro_usd"] == 8.0 and vu["fx_fecha"] == "2026-11-17" and "precio_usd" in vu
     assert pais_de_fuente("vtex_br_pitstop") == "BR" and pais_de_fuente("fx_bcb_ptax") == "BR" and pais_de_fuente("vtex_easy") == "AR"
 
-    Handler.datos, Handler.calc, Handler.clave = d, c, "s3cr3t"
+    Handler.datos, Handler.calc = d, c
+    Handler.secreto = sec
+    Handler.usuarios = {n: (r, hash_clave(n, 1000)) for n, r in (("ADMIN", "admin"), ("RTIC", "usuario"), ("COMERCIAL", "usuario"))}   # misma contraseña que el usuario, como el seed
+
+    def COOK(n):
+        return {"Cookie": f"{COOKIE}={firmar_sesion(n, Handler.usuarios[n][0], sec)}"}
+    SIN = {"Cookie": ""}
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     Handler.log_message = lambda *a: None
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_port}"
 
-    def get(ruta, headers=None):
+    def get(ruta, headers=None):   # por defecto con la sesión de ADMIN; SIN = sin cookie
         try:
-            with urllib.request.urlopen(urllib.request.Request(base + ruta, headers=headers or {})) as r:
+            with urllib.request.urlopen(urllib.request.Request(base + ruta, headers={**COOK("ADMIN"), **(headers or {})})) as r:
                 return r.status, r.read()
         except urllib.error.HTTPError as e:
             return e.code, e.read()
@@ -3547,8 +3747,66 @@ def demo():
     sj = json.loads(get("/salud", {"CF-Connecting-IP": "203.0.113.77"})[1])
     assert set(sj) == {"ok", "commit", "ultimo_dato"} and "203.0.113.77" not in json.dumps(sj)   # el equipo vive en CELU-SERVIDOR
     assert get("/api/ultimo")[0] == 200 and get("/robots.txt")[1] == b"User-agent: *\nDisallow: /\n"
-    assert urllib.request.urlopen(base + "/api/ultimo").headers["X-Robots-Tag"] == "noindex, nofollow" and get("/api/ultimo", {"X-API-Key": "mala"})[0] == 200   # la clave vieja o errónea se ignora
+    assert urllib.request.urlopen(urllib.request.Request(base + "/api/ultimo", headers=COOK("ADMIN"))).headers["X-Robots-Tag"] == "noindex, nofollow"
     assert get("/")[0] == 200
+
+    # ---------- login y roles por HTTP ----------
+    def pedir(ruta, cuerpo=None, headers=None, tipo="application/json"):   # POST (o GET si no hay cuerpo) sin cookie por defecto -> (código, headers, cuerpo)
+        rq = urllib.request.Request(base + ruta, data=cuerpo, method="POST" if cuerpo is not None else "GET", headers={"Content-Type": tipo, **(headers or {})})
+        try:
+            with urllib.request.urlopen(rq) as r:
+                return r.status, r.headers, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers, e.read()
+
+    def login(u, c, extra=None, form=False):
+        cuerpo = urllib.parse.urlencode({"usuario": u, "contrasena": c}).encode() if form else json.dumps({"usuario": u, "contrasena": c}).encode()
+        return pedir("/login", cuerpo, extra, "application/x-www-form-urlencoded" if form else "application/json")
+    vistos = []   # todo lo que sale por HTTP: ni un hash ni una contraseña (salvo el nombre del usuario) tiene que aparecer
+    ru, co, ad = COOK("RTIC"), COOK("COMERCIAL"), COOK("ADMIN")
+    assert get("/api/vitrina", SIN)[0] == 401 and get("/api/vitrina", {"Cookie": "lub_sesion=basura"})[0] == 401 and get("/api/yo", SIN)[0] == 401   # sin sesión: cerrado
+    assert get("/api/bi/precios", SIN)[0] == 200 and get("/api/bi/diccionario", SIN)[0] == 200 and get("/salud", SIN)[0] == 200 and get("/robots.txt", SIN)[0] == 200   # abiertos a propósito
+    assert get("/ml-callback", SIN)[0] == 200 and get("/favicon.svg", SIN)[0] == 200 and get("/vendor/three.module.min.js", SIN)[0] == 200
+    pl = get("/", SIN)
+    assert pl[0] == 200 and b'id="login-form"' in pl[1] and b'data-tab' not in pl[1] and b"__SESION__" not in pl[1]   # sin sesión: la pantalla de login, no el visor
+    vistos.append(pl[1])
+    for hdr, rol in ((ru, "usuario"), (co, "usuario"), (ad, "admin")):
+        pg = get("/", hdr)[1]
+        assert b'data-tab="visualizador"' in pg and f'"rol": "{rol}"'.encode() in pg and b"__SESION__" not in pg
+        vistos.append(pg)
+        assert get("/api/vitrina", hdr)[0] == 200 and get("/api/productos", hdr)[0] == 200 and get("/api/indice", hdr)[0] == 200 and get("/api/mercado", hdr)[0] == 200
+    assert json.loads(get("/api/yo", ru)[1]) == {"usuario": "RTIC", "rol": "usuario"} and json.loads(get("/api/yo", ad)[1]) == {"usuario": "ADMIN", "rol": "admin"}
+    for ruta in ("/api/fuentes", "/api/cobertura", "/api/grok?mes=2026-11", "/api/grok_sitios", "/api/sin_match"):
+        assert get(ruta, SIN)[0] == 401 and get(ruta, ru)[0] == 403 and get(ruta, co)[0] == 403 and get(ruta, ad)[0] not in (401, 403), ruta   # solo admin
+        vistos.append(get(ruta, ad)[1])
+    assert get("/api/fuentes", ad)[0] == 200 and get("/api/cobertura", ad)[0] == 200 and get("/api/sin_match", ad)[0] == 200 and get("/api/grok_sitios", ad)[0] == 200
+    assert pedir("/api/cargar", b"x", None, "text/csv")[0] == 401 and pedir("/api/cargar", b"x", ru, "text/csv")[0] == 403 and pedir("/api/cargar", b"x", co, "text/csv")[0] == 403
+    assert pedir("/api/otra", b"x", ad)[0] == 404 and pedir("/api/bi/precios", b"x", ad)[0] == 404   # POST solo para /login, /logout y /api/cargar
+    st, hd, cu = login("rtic", "RTIC")
+    assert st == 200 and json.loads(cu) == {"usuario": "RTIC", "rol": "usuario"}
+    sc = hd["Set-Cookie"]
+    assert sc.startswith(COOKIE + "=") and "HttpOnly" in sc and "SameSite=Lax" in sc and "Path=/" in sc and f"Max-Age={SESION_SEG}" in sc and "Secure" not in sc, sc
+    assert "Secure" in login("RTIC", "RTIC", {"X-Forwarded-Proto": "https"})[1]["Set-Cookie"]
+    assert json.loads(get("/api/yo", {"Cookie": sc.split(";")[0]})[1]) == {"usuario": "RTIC", "rol": "usuario"}   # la cookie que dio el login sirve
+    assert login("COMERCIAL", "COMERCIAL", form=True)[0] == 200 and login("admin", "ADMIN")[0] == 200   # form o JSON; usuario sin distinguir mayúsculas
+    vistos += [cu, login("ADMIN", "ADMIN")[2]]
+    ipx = lambda n: {"CF-Connecting-IP": f"203.0.113.{n}"}   # una IP por intento: acá no se prueba el freno
+    mal = [login("RTIC", "mala", ipx(1)), login("NADIE", "mala", ipx(2)), login("RTIC", "rtic", ipx(3)), login("RTIC", "", ipx(4)), pedir("/login", b"{roto", ipx(5)), pedir("/login", b"[1]", ipx(6))]
+    assert all(m[0] == 401 and json.loads(m[2]) == {"error": "usuario o contraseña incorrectos"} and "Set-Cookie" not in m[1] for m in mal)   # mensaje genérico: no dice cuál falló
+    vistos += [m[2] for m in mal]
+    lo = pedir("/logout", b"")
+    assert lo[0] == 200 and "Max-Age=0" in lo[1]["Set-Cookie"] and lo[1]["Set-Cookie"].startswith(COOKIE + "=;")
+    ip = {"CF-Connecting-IP": "198.51.100.9"}
+    assert [login("RTIC", "mala", ip)[0] for _ in range(FALLOS_MAX)] == [401] * FALLOS_MAX
+    st, hd, cu = login("RTIC", "RTIC", ip)
+    assert st == 429 and int(hd["Retry-After"]) > 0 and "Set-Cookie" not in hd   # bloqueada aunque ahora acierte
+    vistos.append(cu)
+    assert login("RTIC", "RTIC", {"CF-Connecting-IP": "198.51.100.10"})[0] == 200 and login("RTIC", "RTIC")[0] == 200   # otras IP no
+    assert login("RTIC", "mala", {"X-Forwarded-For": "9.9.9.9, 198.51.100.77"})[0] == 401 and FRENO.fallos.get("198.51.100.77")   # sin CF: el último XFF
+    vistos += [get(r, ad)[1] for r in ("/api/obs?mes=2026-11&formato=csv", "/api/ultimo", "/api/yo")]
+    for u, (_, h_) in Handler.usuarios.items():
+        assert not any(h_.encode() in v or h_.split("$")[3].encode() in v or b"pbkdf2" in v for v in vistos), u
+    assert not any(b"mala" in v for v in vistos)
     assert rango_bytes(100, "") is None and rango_bytes(100, "bytes=0-9") == (0, 9) and rango_bytes(100, "bytes=90-") == (90, 99) and rango_bytes(100, "bytes=-10") == (90, 99)
     assert rango_bytes(100, "bytes=0-999") == (0, 99) and rango_bytes(100, "bytes=100-") is False and rango_bytes(100, "bytes=9-3") is False and rango_bytes(100, "bytes=0-1,5-6") is None and rango_bytes(100, "bytes=-") is None
     for ruta, tipo in (("/media/lubricantes.mp4", "video/mp4"), ("/media/lubricantes-poster.jpg", "image/jpeg")):
@@ -3562,9 +3820,9 @@ def demo():
     for ruta in ("/favicon.svg", "/favicon.ico"):
         fv = urllib.request.urlopen(base + ruta)
         assert fv.status == 200 and fv.headers["Content-Type"] == "image/svg+xml" and b"<svg" in fv.read()
-    st =urllib.request.urlopen(urllib.request.Request(base + "/vendor/three.module.min.js", headers={"X-API-Key": "s3cr3t"}))
+    st =urllib.request.urlopen(urllib.request.Request(base + "/vendor/three.module.min.js", headers={}))
     assert st.status == 200 and st.headers["Content-Type"].startswith("text/javascript") and "max-age=31536000" in st.headers["Cache-Control"]
-    pr = urllib.request.urlopen(urllib.request.Request(base + "/presentacion.js", headers={"X-API-Key": "s3cr3t"}))
+    pr = urllib.request.urlopen(urllib.request.Request(base + "/presentacion.js", headers={}))
     assert "immutable" not in pr.headers["Cache-Control"] and "max-age=60" in pr.headers["Cache-Control"]
     pv = urllib.request.urlopen(base + "/presentacion.js?v=abc")
     assert "immutable" in pv.headers["Cache-Control"]
@@ -3596,11 +3854,10 @@ def demo():
         finally:
             MODELOS = previo
     assert modelo("ypf-a") is None
-    assert get("/vendor/three.module.min.js")[0] == 200 and get("/modelos/x.glb")[0] == 404 and get("/modelos/x.glb", {"X-API-Key": "s3cr3t"})[0] == 404 and get("/../server.py", {"X-API-Key": "s3cr3t"})[0] == 404 and get("/vendor/../../x.js", {"X-API-Key": "s3cr3t"})[0] == 404
-    assert get("/api/ultimo", {"X-API-Key": "s3cr3t"})[0] == 200
-    assert get("/api/ultimo", b("x:s3cr3t"))[0] == 200
-    assert get("/api/obs?mes=2026-11&formato=csv", {"X-API-Key": "s3cr3t"})[1].startswith(b"fecha,fuente,url")
-    k = {"X-API-Key": "s3cr3t"}
+    assert get("/vendor/three.module.min.js")[0] == 200 and get("/modelos/x.glb")[0] == 404 and get("/../server.py")[0] == 404 and get("/vendor/../../x.js")[0] == 404
+    assert get("/api/ultimo")[0] == 200
+    assert get("/api/obs?mes=2026-11&formato=csv")[1].startswith(b"fecha,fuente,url")
+    k = COOK("ADMIN")
     assert json.loads(get("/api/indice", k)[1]) == c["indice"] and json.loads(get("/api/indice?mayoristas=1", k)[1]) == c["indice_con_mayoristas"]
     ipa = json.loads(get("/api/indice/pares")[1])
     assert ipa["productos"] == c["indice/pares"]["productos"] and ipa["dias"] == 30 and get("/api/indice/pares?formato=csv")[1].startswith(b"producto_id,nombre,") and get("/api/indice/pares?pais=CL")[0] == 400
@@ -3658,9 +3915,10 @@ def demo():
     try:
         for ign in (".correo_local", ".ml_local", "recolector_casa.log", ".recolector_casa", "cron.log"):
             (raiz / ign).write_text("SECRETO")
+        (raiz / "seed" / "usuarios.csv").write_text("usuario,rol,hash\nADMIN,admin,SECRETO\n")
         (raiz / "data" / "x.log").write_text("SECRETO")
         (raiz / "data" / "obs" / "nota.txt").write_text("SECRETO")
-        bc, bb = get("/api/bajada.zip")
+        bc, bb = get("/api/bajada.zip", SIN)   # abierta: el Job de Cloudera no tiene sesión
         bz = zipfile.ZipFile(io.BytesIO(bb))
         nb = set(bz.namelist())
         assert bc == 200 and nb == set(bajada_archivos(raiz)) | {"bajada.json"} and {"data/fuentes.csv", "seed/productos.csv", "data/obs/2026-11.csv"} <= nb, nb
@@ -3668,7 +3926,8 @@ def demo():
         assert all(b"SECRETO" not in bz.read(n) for n in nb) and bz.read("data/fuentes.csv") == (raiz / "data" / "fuentes.csv").read_bytes()
         bj = json.loads(bz.read("bajada.json"))
         assert set(bj) == {"commit", "ultimo_dato", "generado"} and bj["commit"] == "f" * 12 and bj["ultimo_dato"] == salud()["ultimo_dato"] and bj["generado"].endswith("Z"), bj
-        assert get("/api/bajada.zip")[1] == bb   # cacheada: misma versión, mismo zip
+        assert "seed/usuarios.csv" not in nb and (raiz / "seed" / "usuarios.csv").is_file() and "seed/usuarios.csv" not in BAJADA_FIJOS   # los usuarios no viajan en la bajada
+        assert get("/api/bajada.zip", SIN)[1] == bb   # cacheada: misma versión, mismo zip
         # nada de lo servido está ignorado por git (en el repo real)
         rp = [r for r in bajada_archivos(RAIZ)]
         ig = subprocess.run(["git", "check-ignore", *rp], cwd=RAIZ, capture_output=True, text=True) if rp else None
@@ -3683,6 +3942,7 @@ def demo():
         (raiz / "bajada.json").unlink()
         for ign in (".correo_local", ".ml_local", "recolector_casa.log", ".recolector_casa", "cron.log"):
             (raiz / ign).unlink()
+        (raiz / "seed" / "usuarios.csv").unlink()
         (raiz / "data" / "x.log").unlink(), (raiz / "data" / "obs" / "nota.txt").unlink()
     finally:
         Handler.raiz, Handler.firma = raiz_ant, firma_ant
@@ -3774,10 +4034,10 @@ def demo():
     ma = json.loads(get("/api/macro?ids=A,B", k)[1])
     assert [m["id"] for m in ma] == ["A", "B"] and ma[0]["serie"][1] == {"fecha": "2026-07-01", "valor": None, "signo": "..."}
     assert get("/api/macro?ids=A&formato=csv", k)[1].decode().splitlines()[:3] == ["fecha,id,valor,signo", "2026-06-01,A,1.5,*", "2026-07-01,A,,..."]
-    assert get("/api/obs", {"X-API-Key": "s3cr3t"})[0] == 400
-    assert get("/api/serie?p=nada", {"X-API-Key": "s3cr3t"})[0] == 404
-    assert get("/../server.py", {"X-API-Key": "s3cr3t"})[0] == 404
-    assert get("/site/index.html", {"X-API-Key": "s3cr3t"})[0] == 404
+    assert get("/api/obs")[0] == 400
+    assert get("/api/serie?p=nada")[0] == 404
+    assert get("/../server.py")[0] == 404
+    assert get("/site/index.html")[0] == 404
     assert get("/ml-callback?code=TG-x")[0] == 200 and get("/ml-callback.html")[0] == 404   # la Redirect URI de ML, solo por su ruta
     # ---------- /api/provincias, /api/reventa, /api/cobertura por HTTP: con y sin clave ----------
     for ruta in ("/api/provincias?producto_id=ypf-a-10w40", "/api/provincias", "/api/reventa?producto_id=ypf-a-10w40", "/api/cobertura"):
@@ -4050,10 +4310,8 @@ def demo():
             Handler.datos, Handler.calc, Handler.firma = previo
     assert firma_datos(raiz).startswith("mtime:") or firma_datos(raiz) == ""   # sin repo: cae al mtime, nunca revienta
 
-    # auth y POST por HTTP: la clave de carga carga pero no lee
-    assert autorizado_carga({"X-Carga-Clave": "c4rga"}, "s3cr3t", "c4rga") and autorizado_carga({"X-API-Key": "s3cr3t"}, "s3cr3t", "c4rga")
-    assert not autorizado_carga({"X-Carga-Clave": "c4rga"}, "s3cr3t", "") and not autorizado_carga({"X-Carga-Clave": "mala"}, "s3cr3t", "c4rga")
-    Handler.datos, Handler.calc, Handler.raiz, Handler.clave_carga = cargar(raiz), c, raiz, "c4rga"
+    # POST /api/cargar por HTTP: solo con sesión ADMIN
+    Handler.datos, Handler.calc, Handler.raiz = cargar(raiz), c, raiz
     normalizar.normalizar = norm_fake
     GH = gh_fake
 
@@ -4064,10 +4322,9 @@ def demo():
                 return r.status, json.loads(r.read())
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read())
-    kc = {"X-Carga-Clave": "c4rga"}
-    assert get("/api/productos", kc)[0] == 200   # la lectura es abierta con o sin clave
-    assert not autorizado_carga({"X-Carga-Clave": "x"}, None, "") and not autorizado_carga({}, None, "") and autorizado_carga({"X-Carga-Clave": "c4rga"}, None, "c4rga")   # sin clave principal, solo la de carga
-    assert post(csv_de(fila()), {})[0] == 401 and post(csv_de(fila()), {"X-Carga-Clave": "mala"})[0] == 401
+    kc = COOK("ADMIN")
+    assert get("/api/productos", kc)[0] == 200
+    assert post(csv_de(fila()), SIN)[0] == 401 and post(csv_de(fila()), COOK("RTIC"))[0] == 403 and post(csv_de(fila()), {"X-Carga-Clave": "c4rga"})[0] == 401   # la clave suelta ya no existe: vale la sesión
     assert post(csv_de(fila()), kc, "application/json")[0] == 415
     cod, rsp = post(csv_de(fila(), fila(precio="0")), kc, "text/plain")
     assert cod == 200 and rsp["ok"] == 1 and len(rsp["errores"]) == 1 and rsp["commit"] == "solo local"
@@ -4159,18 +4416,23 @@ def demo():
 def main():
     if sys.argv[1:] == ["test"]:
         return demo()
-    clave = os.environ.get("LUB_CLAVE", "")
-    if not clave and not os.environ.get("LUB_CARGA_CLAVE"):
-        print("AVISO: sin LUB_CLAVE ni LUB_CARGA_CLAVE, la lectura es abierta y la carga (POST) queda cerrada.", flush=True)
+    if sys.argv[1:2] == ["usuario"]:
+        return usuario_cli(sys.argv[1:])
+    Handler.usuarios = leer_usuarios(RAIZ)  # del código (RAIZ), no de LUB_DATOS: la Application de CML los trae en el zip del repo
+    if not Handler.usuarios:
+        print("AVISO: no hay seed/usuarios.csv (o está vacío): nadie puede iniciar sesión. Crear usuarios: python server.py usuario <NOMBRE> <admin|usuario>", flush=True)
+    secreto = os.environ.get("LUB_SESION_SECRETO", "")
+    if not secreto:
+        print("AVISO: sin LUB_SESION_SECRETO las sesiones se firman con un secreto aleatorio de este proceso: al reiniciar hay que volver a entrar.", flush=True)
+    Handler.secreto = secreto.encode() or os.urandom(32)
     raiz = os.environ.get("LUB_DATOS") or RAIZ
     Handler.firma = firma_datos(raiz)
     Handler.datos = cargar(raiz)
     Handler.calc = calcular(Handler.datos)
-    Handler.clave, Handler.raiz = clave, Path(raiz)
+    Handler.raiz = Path(raiz)
     minutos = float(os.environ.get("LUB_RECARGA_MIN", "5"))  # en Render los datos cambian con el redeploy: sin hilo
     if minutos > 0 and not os.environ.get("RENDER"):
         threading.Thread(target=vigilar, args=(raiz, minutos), daemon=True).start()
-    Handler.clave_carga = os.environ.get("LUB_CARGA_CLAVE", "")
     port = int(os.environ.get("PORT", "8000"))
     # En la PC solo loopback: 0.0.0.0 expone el server a la red y dispara el firewall de Windows.
     host = "0.0.0.0" if os.environ.get("RENDER") else "127.0.0.1"

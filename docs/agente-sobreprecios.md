@@ -16,7 +16,7 @@ Mercado Libre y sitios relevados a mano. Las `url` apuntan a las publicaciones d
 GET /api/producto?producto_id=<id>[&dias=N][&desde=AAAA-MM-DD][&hasta=AAAA-MM-DD][&mayoristas=1][&umbral=N][&formato=csv][&pais=AR|BR]
 ```
 
-- Lectura abierta, sin clave ni header. La URL del visor equivalente es `#producto/<producto_id>`.
+- Desde 2026-11-30 pide sesión (cookie de `POST /login`): un agente sin sesión recibe 401; lo que sigue abierto son las tablas `/api/bi/*` (CSV, ver `docs/powerbi.md`). La URL del visor equivalente es `#producto/<producto_id>`.
 - `producto_id`: slug del catálogo (`/api/productos`), por ejemplo `ypf-elaion-ts1040-10w40`. Los YPF y sus equivalentes están en `/api/bi/productos` (`es_ypf`).
 - `dias`: 1 a 366, por defecto **3** (la misma ventana y lógica que el Visualizador del visor, así los números coinciden). Para ventanas largas, `dias=30`.
 - `mayoristas=1`: suma los mayoristas (precio por caja o tambor, IVA sin verificar) al cálculo. Por defecto quedan listados pero fuera.

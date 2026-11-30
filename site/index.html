@@ -551,7 +551,9 @@ body:has(#dl[open]), body:has(#ix-dl[open]) { overflow: hidden; }
 
 /* botón de tema: en el header, a la derecha de las pestañas; en pantallas angostas va arriba a la derecha para no empujar la barra */
 #tema-btn { background: none; border: 1px solid rgba(255, 255, 255, .5); border-radius: 6px; color: #fff; font: inherit; font-size: 13px; min-height: 36px; min-width: 44px; padding: 0 10px; cursor: pointer; white-space: nowrap; align-self: center; flex: none; }
-#tema-btn:hover { background: rgba(255, 255, 255, .15); }
+#tema-btn:hover, #salir:hover { background: rgba(255, 255, 255, .15); }
+#salir { background: none; border: 1px solid rgba(255, 255, 255, .5); border-radius: 6px; color: #fff; font: inherit; font-size: 13px; min-height: 36px; padding: 0 10px; cursor: pointer; white-space: nowrap; align-self: center; flex: none; }
+#salir[hidden] { display: none; }
 /* botón (i) de avisos de fuentes: en el header, a la derecha de las pestañas; el panel cuelga del header (.cab) */
 .cab { position: relative; }
 #av-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; background: none; border: 1px solid rgba(255, 255, 255, .5); border-radius: 50%; color: #fff; font: italic 700 17px/1 Georgia, serif; width: 36px; height: 36px; padding: 0; cursor: pointer; align-self: center; flex: none; }
@@ -623,6 +625,9 @@ body:has(#dl[open]), body:has(#ix-dl[open]) { overflow: hidden; }
 .ix-links { margin: 4px 0; padding-left: 18px; }
 .ix-links li { margin: 4px 0; }
 @media (prefers-reduced-motion: no-preference) { .ix-c { transition: outline-color .12s ease-out; } }
+@media (max-width: 899px) { #salir { order: 3; align-self: flex-start; margin: 0 0 6px; } }
+@media (min-width: 900px) and (max-width: 1399px) { #salir .yo, #tema-btn span { display: none; } }
+@media (min-width: 1200px) and (max-width: 1399px) { nav { flex-basis: 0; } }   /* con 9 pestañas el header no entra en una fila: el nombre queda en el tooltip y el tema solo con ícono */
 @media (max-width: 899px) { #sd-btn { order: 3; flex: 1 1 auto; justify-content: flex-start; align-self: flex-start; margin: 0 0 6px; } }
 @media (max-width: 899px) { .cab { position: relative; } #tema-btn { position: absolute; top: 8px; right: 16px; padding: 0; width: 44px; } #tema-btn span { display: none; } header h1 { white-space: normal; padding-right: 112px; } }
 
@@ -680,6 +685,7 @@ body:has(#dl[open]), body:has(#ix-dl[open]) { overflow: hidden; }
   <button type="button" id="av-btn" aria-expanded="false" aria-controls="av-pop" aria-label="Sin avisos sobre las fuentes">i<span id="av-n" aria-hidden="true"></span></button>
   <button type="button" id="sd-btn" role="switch" aria-checked="true" title="Oculta las filas, columnas y series que no tienen ningún dato en lo que se ve; el aviso de cada pestaña dice cuántas"><span class="sd-sw" aria-hidden="true"></span>Ocultar sin datos</button>
   <button type="button" id="tema-btn"></button>
+  <button type="button" id="salir" title="Cerrar la sesión" hidden></button>
   <div id="av-pop" role="region" aria-label="Avisos sobre las fuentes" hidden></div>
 </div></header>
 <section id="hero" role="dialog" aria-modal="true" aria-label="Video de presentación de YPF Lubricantes" hidden>
@@ -831,7 +837,6 @@ body:has(#dl[open]), body:has(#ix-dl[open]) { overflow: hidden; }
 
   <section id="cargar" hidden>
     <p class="nota">Pegá acá el CSV que devuelve la Task de Grok (encabezado <code>fecha,fuente,url,titulo,marca,precio,precio_lista,litros,unidades,tipo,detalle</code>). El server valida cada fila, comprueba el precio contra la página y lo guarda en el repo. Ver <code>docs/grok-task.md</code>.</p>
-    <div class="filtros"><label>Clave de carga <input id="c-clave" type="password" autocomplete="off" placeholder="LUB_CARGA_CLAVE (no se guarda)"></label></div>
     <textarea id="c-csv" rows="10" style="width:100%;font:13px monospace" spellcheck="false" placeholder="fecha,fuente,url,titulo,..."></textarea>
     <p><button id="c-enviar" class="link" style="font-size:15px">Enviar</button></p>
     <div id="c-out"></div>
@@ -846,17 +851,17 @@ body:has(#dl[open]), body:has(#ix-dl[open]) { overflow: hidden; }
     <p class="nota">Avisos con más de un candidato o ninguno. No se adivina: quedan afuera del comparador y del índice hasta que se agreguen a <code>seed/alias.csv</code>.</p>
     <div id="sm-out"></div>
     <h2 id="api">Cómo usar la API</h2>
-    <p class="nota">La lectura de <code>/api/*</code> es abierta: no pide clave. Agregá <code>?formato=csv</code> para CSV. Rutas: <code>servicios</code>, <code>grok?mes=AAAA-MM</code>, <code>productos</code>, <code>equivalencias</code>, <code>ultimo</code>, <code>obs?mes=AAAA-MM</code>, <code>serie?p=producto_id</code>, <code>indice</code>, <code>fuentes</code>, <code>sin_match</code>, <code>oferta_ml</code>.</p>
+    <p class="nota">La API del visor pide haber iniciado sesión (cookie): un script no la tiene. Para Power BI o un script están las rutas abiertas <code>/api/bi/*</code> (CSV con BOM: <code>precios</code>, <code>indice</code>, <code>productos</code>, <code>fx</code>…, guía en <code>docs/powerbi.md</code>) y <code>/api/bajada.zip</code>. Agregá <code>?formato=csv</code> para CSV. Rutas: <code>servicios</code>, <code>grok?mes=AAAA-MM</code>, <code>productos</code>, <code>equivalencias</code>, <code>ultimo</code>, <code>obs?mes=AAAA-MM</code>, <code>serie?p=producto_id</code>, <code>indice</code>, <code>fuentes</code>, <code>sin_match</code>, <code>oferta_ml</code>.</p>
     <p class="nota">Python sin dependencias:</p>
 <pre>import csv, io, urllib.request
 
-with urllib.request.urlopen("<span class="origen"></span>/api/ultimo?formato=csv") as r:
-    filas = list(csv.DictReader(io.TextIOWrapper(r, encoding="utf-8")))
+with urllib.request.urlopen("<span class="origen"></span>/api/bi/precios?desde=2026-11-01") as r:
+    filas = list(csv.DictReader(io.TextIOWrapper(r, encoding="utf-8-sig")))
 print(filas[0])</pre>
     <p class="nota">pandas:</p>
 <pre>import pandas as pd
 
-obs = pd.read_csv("<span class="origen"></span>/api/obs?mes=2026-11&amp;formato=csv")</pre>
+obs = pd.read_csv("<span class="origen"></span>/api/bi/precios?desde=2026-11-01")</pre>
   </section>
 </main>
 <dialog id="ix-dl" aria-labelledby="ix-tit">
@@ -874,6 +879,8 @@ obs = pd.read_csv("<span class="origen"></span>/api/obs?mes=2026-11&amp;formato=
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./indice3d.js":"./indice3d.js?v=__V__","./mapa3d.js":"./mapa3d.js?v=__V__","./presentacion.js":"./presentacion.js?v=__V__"}}</script>
 <script src="/vendor/ar-provincias.js?v=1"></script>
 <script>
+// Quién es: lo inyecta el server (`__SESION__` = {usuario, rol}). Solo decide qué se muestra; la autorización es del server (403 en la API).
+const SESION = __SESION__, ADMIN = !!SESION && SESION.rol === "admin", SOLO_ADMIN = ["fuentes", "cargar", "cobertura"];
 const NOMBRE_FUENTE = {
   tn_rano: "Repuestos Rano",
   tn_olafil: "Olafil", woo_allende: "Allende", vtex_daytona: "Daytona",
@@ -982,6 +989,7 @@ async function api(ruta) {
   // mismo origen: el navegador reenvía el Basic Auth con el que se abrió la página.
   // location.origin y no "/api/": si la página se abrió como https://u:clave@host, fetch rechaza URLs relativas con credenciales.
   const r = await fetch(location.origin + "/api/" + ruta, { credentials: "same-origin" });
+  if (r.status === 401) { location.reload(); throw new Error("la sesión venció"); }  // el server responde con la pantalla de login
   if (!r.ok) throw new Error(`/api/${ruta}: HTTP ${r.status}`);
   return r.json();
 }
@@ -1026,7 +1034,7 @@ function avPintar(np, ni, lis) {
   n.textContent = np + ni ? String(np + ni) : ""; n.classList.toggle("mal", np > 0);
   b.setAttribute("aria-label", !np && !ni ? "Sin avisos sobre las fuentes" :
     `Avisos sobre las fuentes: ${np ? `${np} ${np === 1 ? "problema" : "problemas"}` : ""}${np && ni ? " y " : ""}${ni ? `${ni} para tener en cuenta` : ""}`);
-  $("#av-pop").innerHTML = (lis || "<p>Sin avisos sobre las fuentes.</p>") + `<p><a href="#fuentes" data-av-cerrar>Ver el detalle en Fuentes</a></p>`;
+  $("#av-pop").innerHTML = (lis || "<p>Sin avisos sobre las fuentes.</p>") + (ADMIN ? `<p><a href="#fuentes" data-av-cerrar>Ver el detalle en Fuentes</a></p>` : "");
   if (!np && !ni) avCerrar(false);
 }
 function avCerrar(foco = true) {
@@ -1530,11 +1538,10 @@ async function mesCargado() {
 }
 
 async function enviar() {
-  const out = $("#c-out"), clave = $("#c-clave").value;
+  const out = $("#c-out");
   if (!$("#c-csv").value.trim()) return out.innerHTML = `<div class="explica">Pegá el CSV primero.</div>`;
   out.textContent = "Enviando… (el server baja cada página para verificar el precio, puede tardar)";
   const h = { "Content-Type": "text/csv; charset=utf-8" };
-  if (clave) h["X-Carga-Clave"] = clave;  // solo en memoria: nunca a localStorage ni a la URL
   let r, j;
   try {
     r = await fetch(location.origin + "/api/cargar", { method: "POST", headers: h, body: $("#c-csv").value, credentials: "same-origin" });
@@ -3583,7 +3590,7 @@ const vistas = { visualizador: () => { if (VT.pista) vtIr(VT.pos, false); }, pro
 function ir(hash) {
   let tab = hash === "vitrina" ? "visualizador" : hash.split("/")[0], pid = "";
   if (tab === "producto") { try { pid = decodeURIComponent(hash.slice(9)); } catch { pid = ""; } }
-  if (!vistas[tab] || (tab === "producto" && !pid)) tab = hash = "visualizador";
+  if (!vistas[tab] || (tab === "producto" && !pid) || (!ADMIN && SOLO_ADMIN.includes(tab))) tab = hash = "visualizador";
   const nav = tab === "producto" ? "visualizador" : tab;
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === nav));
   document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== tab);   // solo las pestañas: una sección anidada no se esconde
@@ -3599,16 +3606,26 @@ function ir(hash) {
   vtAuto();
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => ir(b.dataset.tab));
+if (!ADMIN) {  // un usuario sin rol admin no ve Fuentes, Cargar ni Cobertura, ni el (i) de avisos de fuentes que sale de /api/fuentes
+  document.querySelectorAll("nav button").forEach(b => { if (SOLO_ADMIN.includes(b.dataset.tab)) b.remove(); });
+  $("#av-btn").style.display = "none";
+}
+if (SESION) {
+  const sal = $("#salir");
+  sal.hidden = false; sal.innerHTML = `Salir<span class="yo"> (${esc(SESION.usuario)})</span>`; sal.title = `Cerrar la sesión de ${SESION.usuario}`; sal.setAttribute("aria-label", `Salir: cerrar la sesión de ${SESION.usuario}`);
+  sal.onclick = async () => { try { await fetch("/logout", { method: "POST", credentials: "same-origin" }); } catch (e) {} history.replaceState(null, "", "/"); location.reload(); };
+}
 addEventListener("hashchange", () => ir(location.hash.slice(1)));
 
 const cEnviar = $("#c-enviar"); if (cEnviar) cEnviar.onclick = enviar;  // en modo Cloudera la sección Cargar no existe
 
 async function cargarDatos() {
   try {
-    const nombres = ["productos", "equivalencias", "ultimo", "indice", "fuentes", "sin_match", "servicios"];
+    const nombres = ["productos", "equivalencias", "ultimo", "indice", ...(ADMIN ? ["fuentes", "sin_match"] : []), "servicios"];   // fuentes y sin_match son del rol admin
     const r = await Promise.all(nombres.map(n => ["ultimo", "indice"].includes(n) ? apiP(n) : api(n)));
     nombres.forEach((n, i) => D[n] = r[i]);
-    D.grok_sitios = $("#cargar") ? await api("grok_sitios").catch(() => []) : [];  // solo lo usa la pestaña Fuentes; en el modo Cloudera no existe (ni la sección Cargar)
+    if (!ADMIN) { D.fuentes = []; D.sin_match = []; }
+    D.grok_sitios = $("#cargar") && ADMIN ? await api("grok_sitios").catch(() => []) : [];  // solo lo usa la pestaña Fuentes; en el modo Cloudera no existe (ni la sección Cargar)
   } catch (e) {
     $("#banner").textContent = "No se pudieron leer los datos: " + e.message;
     document.querySelectorAll("main section > div[id$=out]").forEach(d => { if (d.id !== "c-out" && d.id !== "vt-out") d.textContent = ""; });
@@ -3618,7 +3635,7 @@ async function cargarDatos() {
   D.prodPorId = Object.fromEntries(D.productos.map(p => [p.producto_id, p]));
   $("#banner").innerHTML = "";
   banner();
-  initComparador(); initEvolucion(); indice(); fuentes(); servicios();
+  initComparador(); initEvolucion(); indice(); if (ADMIN) fuentes(); servicios();
   return true;
 }
 

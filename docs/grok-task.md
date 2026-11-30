@@ -32,14 +32,14 @@ No deducir la provincia del domicilio de la empresa. Una provincia que no existe
 
 1. Abrí el visor, pestaña **Cargar**.
 2. Pegá el CSV en el cuadro.
-3. Escribí la **clave de carga** (`LUB_CARGA_CLAVE`). No se guarda en el navegador: hay que escribirla cada vez (o que el gestor de claves del navegador la complete).
-4. **Enviar**. Muestra una fila por línea: guardada (✓ verificado o no verificado) o rechazada con el motivo.
+3. **Enviar**. (Hay que haber entrado con el usuario ADMIN: la pestaña Cargar solo existe para ese rol; ya no hay clave de carga.)
+4. Mirá el resultado. Muestra una fila por línea: guardada (✓ verificado o no verificado) o rechazada con el motivo.
 
-Si Grok puede hacer el POST solo: `POST https://<server>/api/cargar` con el CSV como cuerpo, `Content-Type: text/csv` (o `text/plain`; también sirve un formulario con el campo `csv`) y el header `X-Carga-Clave: <clave>`. Nunca la clave en la URL.
+Un POST automático necesita la cookie de sesión de ADMIN (`POST /login` con `usuario` y `contrasena`, y reenviar la cookie `lub_sesion`); sin sesión da 401 y con otro rol 403. Cuerpo = el CSV, `Content-Type: text/csv` (o `text/plain`; también sirve un formulario con el campo `csv`).
 
-## La clave de carga
+## Quién puede cargar
 
-`LUB_CARGA_CLAVE` solo sirve para `POST /api/cargar`: con ella no se lee nada de la API. La clave principal (`LUB_CLAVE`) también carga. Se configura en Render junto a `GH_CARGA_TOKEN` (fine-grained PAT, solo el repo LUBRICANTES, permiso Contents: read and write) y, opcional, `GH_REPO` (por defecto `noguerafran-alt/LUBRICANTES`). Sin `GH_CARGA_TOKEN` la carga queda solo en el disco del server (efímero en Render) y la respuesta dice "solo local".
+Solo una sesión ADMIN (ver «Acceso con usuario y contraseña» en `CLAUDE.md`). Para guardar en el repo hace falta `GH_CARGA_TOKEN` en Render (fine-grained PAT, solo el repo LUBRICANTES, permiso Contents: read and write) y, opcional, `GH_REPO` (por defecto `noguerafran-alt/LUBRICANTES`). Sin `GH_CARGA_TOKEN` la carga queda solo en el disco del server (efímero en Render) y la respuesta dice "solo local".
 
 ## Qué valida el server
 
