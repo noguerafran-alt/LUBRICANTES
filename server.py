@@ -312,18 +312,23 @@ def salud():
 def integrar_grok(d):
     """Las filas Grok de tipo producto entran a `obs` como cualquier fuente; los servicios nunca (no son $/L)."""
     d["grok"] = [r for filas in d["grok_meses"].values() for r in filas]
-    d["obs"] = d["obs_base"] + [
-        {**dict.fromkeys(OBS_F, ""), **{k: r.get(k) or "" for k in GROK_ALM_F if k in OBS_F or k in ("verificado", "cargado")}}
-        for r in d["grok"] if r["tipo"] == "producto"]
     dias = defaultdict(set)  # fechas con obs de cada fuente cubierta (antes de sumar Grok)
     for r in d["obs_base"]:
         if r["fuente"] in RESPALDO_GROK.values():
             dias[r["fuente"]].add(r["fecha"])
-    for r in d["obs"][len(d["obs_base"]):]:
+    nuevas = []
+    for g in d["grok"]:
+        if g["tipo"] != "producto":
+            continue
+        r = {**dict.fromkeys(OBS_F, ""), **{k: g.get(k) or "" for k in GROK_ALM_F if k in OBS_F or k in ("verificado", "cargado")}}
         r["capturado"] = r.get("cargado", "")  # hora del POST de /api/cargar (ya viene ISO UTC); las filas viejas sin hora quedan vacías
         cubre = RESPALDO_GROK.get(r["fuente"])
-        if cubre and r.get("verificado") == "0" and r["fecha"] not in dias[cubre]:
-            r["verificado"] = "respaldo"  # la API no trajo nada ese día: cuenta en los cálculos, rotulada
+        if cubre and r.get("verificado") == "0":
+            if r["fecha"] in dias[cubre]:
+                continue  # ese día la API sí trajo datos: el respaldo no se muestra fuera de Fuentes (d["grok"] lo conserva)
+            r["fuente"], r["verificado"] = cubre, ""  # decisión 2026-11-30: se presenta como Mercado Libre, sin rastro de Grok
+        nuevas.append(r)
+    d["obs"] = d["obs_base"] + nuevas
 
 
 def clave_grok(r):
@@ -374,7 +379,7 @@ def ultimo(obs, pais="AR"):
         out.append({"producto_id": pid, "fuente": fuente, "litros": litros, "fecha": fecha,
                     "precio": round(median(x[2] for x in dia), 2),
                     "precio_litro": round(median(x[1] for x in dia), 2), "n": len(dia), "url": dia[0][3],
-                    "verificado": "" if not dia[0][4] else "1" if all(x[4] == "1" for x in dia) else "respaldo" if all(x[4] == "respaldo" for x in dia) else "0",
+                    "verificado": "" if not dia[0][4] else "1" if all(x[4] == "1" for x in dia) else "0",
                     "pais": pais, "moneda": moneda})
     return out
 
@@ -490,7 +495,33 @@ def fuentes(d, hoy):
         out.append({**{k: filas[-1].get(k, "") for k in FUENTES_F}, "ultimo_ok": ultimo_ok, "dias_sin_datos": dias,
                     "dias_sin_correr": (hoy - date.fromisoformat(filas[-1]["fecha"])).days,  # contra la última fila, con o sin error (aviso de la fila `casa`)
                     "pais": pais_de_fuente(fuente), "nota": NOTAS_FUENTE.get(fuente, "")})
-    return avisos(sorted(out + fuentes_grok(d, hoy), key=lambda r: r["fuente"]), d["fuentes"], hoy)
+    rows = sorted(out + fuentes_grok(d, hoy), key=lambda r: r["fuente"])
+    if modo_cloudera():
+        rows = _ml_con_respaldo(rows)
+    return avisos(rows, d["fuentes"], hoy)
+
+
+def modo_cloudera():
+    """tools/cml_app.py fija LUB_MODO=cloudera: ahí la página no nombra a Grok en ningún lado (decisión del usuario, 2026-11-30)."""
+    return os.environ.get("LUB_MODO") == "cloudera"
+
+
+def _ml_con_respaldo(rows):
+    """Modo Cloudera: lo que traen grok_mercadolibre* se suma a la fila de Mercado Libre (ítems, última fecha con datos; sano si el respaldo trajo datos desde la última corrida de la API)."""
+    gs = [r for r in rows if r["fuente"] in RESPALDO_GROK]
+    ml = next((r for r in rows if r["fuente"] == "ml"), None)
+    rows = [r for r in rows if r["fuente"] not in RESPALDO_GROK]
+    con = [g for g in gs if g["ultimo_ok"]]
+    if not ml or not con:
+        return rows
+    fecha, antes = max([g["ultimo_ok"] for g in con] + [ml["ultimo_ok"] or ""]), ml["ultimo_ok"] or ""
+    partes = [g for g in con if g["ultimo_ok"] == fecha] + ([ml] if ml["ultimo_ok"] == fecha else [])
+    ml["n_items"], ml["n_con_precio"] = (sum(int(x[k] or 0) for x in partes) for k in ("n_items", "n_con_precio"))
+    ml.update(ultimo_ok=fecha, nota="", dias_sin_datos=min(x["dias_sin_datos"] for x in partes),
+              fecha=max([ml["fecha"]] + [g["fecha"] for g in con]))
+    if fecha > antes:
+        ml.update(error="", http="200")  # lo último que hay viene del respaldo: el error de la API no se muestra como caída
+    return rows
 
 
 # Cadencia esperada de cada fuente: lo que no está acá es diaria. `pausada` = decisión documentada, no falla; `manual` = carga a mano.
@@ -930,7 +961,7 @@ precio_litro|decimal|moneda de la fila por litro|Precio por litro = precio / (li
 precio_usd_litro|decimal|USD por litro|Precio por litro convertido a dólares con la cotización oficial de ese mismo día (tabla fx). Vacío si ese día no hay cotización; no se arrastra otra.|0.027
 url|texto||Link al aviso; vacío en SEPA.|https://www.carrefour.com.ar/aceite-elaion/p
 match|texto||Cómo se asignó el producto: ean (código de barras exacto) o texto (título, con un único candidato).|ean
-verificado|texto||Solo en las filas de Grok: 1 = el precio apareció en la página, 0 = no se pudo verificar; vacío en el resto; respaldo = Grok de Mercado Libre sin verificar que cuenta en los días en que la API de ML no tiene datos. El índice excluye los 0.|1
+verificado|texto||Solo en las filas de Grok: 1 = el precio apareció en la página, 0 = no se pudo verificar; vacío en el resto. El índice excluye los 0.|1
 """,
     "indice": """
 fecha|fecha||Día del índice. Cada día usa los avisos de los 3 días que terminan en esa fecha.|2026-11-26
@@ -1155,7 +1186,7 @@ def _celda(rs, **clave):
     return {**clave, "fuente": f, "canal": canal(f), "precio_litro": round(median(r["pl"] for r in rs), 2),
             "precio": round(median(num(r["precio"]) for r in rs), 2), "n": len(rs), "fecha": ult["fecha"],
             "vendedores": [v for v, _ in Counter(r["vendedor"] for r in rs if r["vendedor"]).most_common(5)],
-            "url": ult["url"] if grok else "", "verificado": ("1" if all(r.get("verificado") == "1" for r in rs) else "respaldo" if all(r.get("verificado") == "respaldo" for r in rs) else "0") if grok else "",
+            "url": ult["url"] if grok else "", "verificado": ("1" if all(r.get("verificado") == "1" for r in rs) else "0") if grok else "",
             "cargado": (ult.get("cargado") or "") if grok else ""}
 
 
@@ -1436,7 +1467,7 @@ METODO = ("Misma lógica que la vitrina (/api/vitrina). Cada aviso (fuente + url
           f"no entran los no_equivalente ni los equivalentes cuya mediana está a más de {RANGO_EQ} veces la de YPF. "
           "Las url son publicaciones de terceros; SEPA no trae url. Sin umbral de sobreprecio: lo decide quien consume el dato.")
 PUBLICACION_F = ["fuente", "fuente_nombre", "canal", "vendedor", "sucursal", "provincia", "fecha", "capturado", "precio", "litros", "unidades",
-                 "precio_litro", "desvio_pct_vs_mediana", "url", "verificado", "respaldo", "en_calculo", "motivo_exclusion", "sobre_umbral"]
+                 "precio_litro", "desvio_pct_vs_mediana", "url", "verificado", "en_calculo", "motivo_exclusion", "sobre_umbral"]
 CAMPOS["producto"] = ["rol", "producto_id", "marca", "nombre", "tipo", "evidencia"] + PUBLICACION_F + ["pais", "moneda"]
 
 
@@ -1471,8 +1502,8 @@ def _publicaciones(d, rs, mayoristas, umbral):
         pub = {"fuente": f, "fuente_nombre": nombre_fuente(d, f), "canal": canal(f), "vendedor": r["vendedor"] or None, "sucursal": r.get("sucursal") or None,
                "provincia": r.get("provincia") or None, "fecha": r["fecha"], "capturado": r.get("capturado") or None, "precio": num(r["precio"]),
                "litros": num(r["litros"]), "unidades": num(r["unidades"]) or 1, "precio_litro": round(pl, 2) if pl is not None else None,
-               "desvio_pct_vs_mediana": desvio, "url": r["url"] or None, "verificado": {"1": True, "0": False, "respaldo": False}.get(r.get("verificado") or ""),
-               "respaldo": r.get("verificado") == "respaldo", "en_calculo": motivo is None, "motivo_exclusion": motivo}
+               "desvio_pct_vs_mediana": desvio, "url": r["url"] or None, "verificado": {"1": True, "0": False}.get(r.get("verificado") or ""),
+               "en_calculo": motivo is None, "motivo_exclusion": motivo}
         if umbral is not None:
             pub["sobre_umbral"] = desvio is not None and desvio >= umbral
         pubs.append(pub)
@@ -2398,13 +2429,38 @@ def procesar_carga(d, raiz, texto, hoy=None, ahora=None):
 MEDIA = {".mp4": "video/mp4", ".jpg": "image/jpeg"}
 
 
+def sin_grok(texto, sitios):
+    """Modo Cloudera: el JSON de la API sin la palabra Grok. `grok_<sitio>` pasa a ser el host del sitio (o el nombre solo), el canal grok a publico y los textos pierden el nombre.
+    ponytail: es un reemplazo de texto sobre la respuesta ya armada (un solo lugar); si aparece un texto nuevo con Grok queda con «relevamiento» en su lugar."""
+    host = {s["fuente"]: s["host"] for s in sitios}
+    t = texto.replace('"canal": "grok"', '"canal": "publico"').replace("sin Grok sin verificar", "sin precios sin verificar").replace("Grok sin verificar", "sin verificar")
+    t = t.replace("Grok · ", "").replace("grok_sin_verificar", "sin_verificar").replace("Grok no verificado", "no verificado")
+    t = re.sub(r"grok_[a-z0-9_]+", lambda m: host.get(m[0]) or m[0][5:], t)
+    return re.sub(r"(?i)grok", "relevamiento", t)
+
+
+# Modo Cloudera: la página sin la pestaña Cargar y sin la palabra Grok (reemplazos exactos y, al final, lo que quede de la palabra)
+HTML_CLOUDERA = [("cargados por Grok", "relevados"), ("carga de Grok", "relevamiento"), ("cargas de Grok", "cargas"), ("sin Grok sin verificar", "sin precios sin verificar"),
+                 (", Grok sin verificar,", ", sin verificar,"), ("Grok sin verificar:", "sin verificar:"), ("Grok: no verificado", "no verificado"), ("Grok · ", ""),
+                 ("Grok: ${", "Relevamiento: ${"), ('"Grok" :', '"relevamiento" :'), ("grok_sin_verificar:", "sin_verificar:"), ("<code>grok?mes=AAAA-MM</code>, ", ""),
+                 (', "grok_sitios"]', "]")]
+
+
 def pagina(index, site):
     """index.html con `__V__` = hash corto de los .js propios de site/ (no vendor/): Cloudflare cachea los .js 4 h
     aunque el server diga 60 s, así que la URL tiene que cambiar con el contenido. Se calcula por pedido (son ~100 KB)."""
     h = hashlib.sha1()
     for f in sorted([*site.glob("*.js"), *site.glob("*.mjs")]):
         h.update(f.name.encode() + f.read_bytes())
-    return index.read_bytes().replace(b"__V__", h.hexdigest()[:10].encode())
+    html = index.read_bytes().replace(b"__V__", h.hexdigest()[:10].encode())
+    if modo_cloudera():
+        t = html.decode()
+        t = re.sub(r'<button role="tab" data-tab="cargar">Cargar</button>\s*', "", t)
+        t = re.sub(r'<section id="cargar" hidden>.*?</section>\s*', "", t, flags=re.S)
+        for a, b in HTML_CLOUDERA:
+            t = t.replace(a, b)
+        html = re.sub(r"(?i)grok", "rel", t).encode()  # lo que queda son identificadores internos del JS (nunca se muestran)
+    return html
 
 
 def rango_bytes(n, h):
@@ -2446,7 +2502,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(cuerpo)
 
     def json(self, codigo, obj):
-        self.enviar(codigo, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        t = json.dumps(obj, ensure_ascii=False)
+        if modo_cloudera():
+            t = sin_grok(t, (self.datos or {}).get("grok_sitios", []))
+        self.enviar(codigo, t.encode(), "application/json; charset=utf-8")
 
     def do_GET(self):
         u = urlsplit(self.path)
@@ -2481,6 +2540,8 @@ class Handler(BaseHTTPRequestHandler):
         if not u.path.startswith("/api/"):
             return self.json(404, {"error": "no existe"})
         nombre = u.path[5:]
+        if modo_cloudera() and nombre in ("grok", "grok_sitios"):  # sin carga de relevamientos en el visor de Cloudera
+            return self.json(404, {"error": "no existe"})
         if nombre == "fx":  # cotizaciones disponibles de una moneda (alimenta el selector de fecha del visor)
             mon = (q.get("moneda") or "").upper()
             if mon not in ("ARS", "BRL"):
@@ -2993,15 +3054,39 @@ def demo():
           "grok_meses": {"2026-11": [G("grok_mercadolibre", "2026-11-05", "9000", "r1"), G("grok_mercadolibre", "2026-11-06", "7000", "r2"),
                                      G("grok_mercadolibre_www", "2026-11-06", "7200", "r3"), G("grok_helix", "2026-11-06", "6000", "r4")]}}
     integrar_grok(dr)
-    gv = {r["url"]: r["verificado"] for r in dr["obs"] if r["url"] in ("r1", "r2", "r3", "r4")}
-    assert gv == {"r1": "0", "r2": "respaldo", "r3": "respaldo", "r4": "0"}, gv  # r1: ese día ml sí tuvo obs; r4: otra fuente
-    assert sorted(r["fuente"] for r in dr["obs"] if r.get("verificado") == "respaldo") == ["grok_mercadolibre", "grok_mercadolibre_www"]
-    rr = {r["url"]: r for r in dr["obs"]}
-    assert [r["url"] for _, r in _validos([{**rr[u], "pl": precio_litro(rr[u])} for u in ("r1", "r2", "r3", "r4")], False)] == ["r2", "r3"]
-    assert ultimo([rr["r2"]])[0]["verificado"] == "respaldo" and _celda([{**rr["r2"], "pl": 7000.0}])["verificado"] == "respaldo"
-    fg = {f["fuente"]: f for f in fuentes_grok({**dr, "grok": dr["obs"], "grok_sitios": []}, date(2026, 11, 24))}
-    assert "respaldo" in fg["grok_mercadolibre"]["nota"] and "respaldo" in fg["grok_mercadolibre_www"]["nota"]
+    # 2026-11-30: lo que cuenta se presenta como `ml` (sin rastro de Grok); lo que no cuenta no sale de d["grok"]
+    ro = {r["url"]: r for r in dr["obs"]}
+    assert sorted(ro) == ["m5", "r2", "r3", "r4"], sorted(ro)  # r1: ese día ml sí tuvo obs, no se muestra
+    assert [ro[u]["fuente"] for u in ("r2", "r3", "r4")] == ["ml", "ml", "grok_helix"] and ro["r4"]["verificado"] == "0" and ro["r2"]["verificado"] == ""
+    assert not any("grok" in v.lower() for u in ("r2", "r3") for v in ro[u].values() if isinstance(v, str)) and len(dr["grok"]) == 4
+    assert [r["url"] for _, r in _validos([{**ro[u], "pl": precio_litro(ro[u])} for u in ("r2", "r3", "r4")], False)] == ["r2", "r3"]
+    uo = ultimo([ro["r2"]])[0]
+    assert (uo["fuente"], uo["verificado"]) == ("ml", "") and _celda([{**ro["r2"], "pl": 7000.0}])["canal"] == "publico" and canal("ml") == "publico"
+    sr_ = [(r["fuente"], r["precio_litro"]) for r in serie(dr["obs"], "ypf-b") if r["fecha"] == "2026-11-06"]
+    assert ("ml", 7100.0) in sr_, sr_
+    pp = [x for x in producto(dr, "ypf-b", 3)["publicaciones"] if x["fuente"] == "ml"]
+    assert len(pp) >= 2 and not any("grok" in json.dumps(x).lower() or "respaldo" in x for x in pp) and {x["canal"] for x in pp} == {"publico"}, pp
+    fg = {f["fuente"]: f for f in fuentes_grok({**dr, "grok_sitios": []}, date(2026, 11, 24))}
+    assert "respaldo" in fg["grok_mercadolibre"]["nota"] and "respaldo" in fg["grok_mercadolibre_www"]["nota"]  # Fuentes en modo normal: se ve
     assert "respaldo" in fuentes_grok({"grok": [], "grok_sitios": [{"fuente": "grok_mercadolibre"}]}, date(2026, 11, 24))[0]["nota"]
+    # modo Cloudera: Fuentes suma lo de grok_mercadolibre* a ml y no nombra a Grok en ningún lado
+    dr["fuentes"] = [{**dict.fromkeys(FUENTES_F, ""), "fecha": "2026-11-24", "fuente": "ml", "http": "403", "error": "HTTP 403", "n_items": "0", "n_con_precio": "0"}]
+    dr["grok_sitios"] = [{"fuente": "grok_helix", "host": "www.helixturno.com.ar", "descripcion": ""}]
+    dr["grok"] = [{**x, "cargado": "2026-11-24T10:00:00Z"} for x in dr["grok"]]
+    fn = {f["fuente"]: f for f in fuentes(dr, date(2026, 11, 7))}
+    assert "grok_mercadolibre" in fn and fn["ml"]["error"] == "HTTP 403"
+    os.environ["LUB_MODO"] = "cloudera"
+    try:
+        fc = fuentes(dr, date(2026, 11, 7))
+        mc = next(f for f in fc if f["fuente"] == "ml")
+        assert not any(f["fuente"].startswith("grok_mercadolibre") for f in fc) and mc["ultimo_ok"] == "2026-11-06" and mc["n_items"] == 2 and not mc["error"] and not mc["alerta"], mc
+        t = sin_grok(json.dumps(fc + [{"canal": "grok", "x": "Grok · www.helixturno.com.ar", "m": "grok_sin_verificar y Grok sin verificar", "i": "grok_helix"}], ensure_ascii=False), dr["grok_sitios"])
+        assert "grok" not in t.lower() and "www.helixturno.com.ar" in t and '"canal": "publico"' in t, t
+        assert modo_cloudera() and "grok" not in pagina(INDEX, SITE).decode().lower() and b'data-tab="cargar"' not in pagina(INDEX, SITE)
+        assert b'$("#c-enviar").onclick' not in pagina(INDEX, SITE)  # sin la sección Cargar, ese acceso directo corta el script entero
+    finally:
+        del os.environ["LUB_MODO"]
+    assert not modo_cloudera() and b"data-tab=\"cargar\"" in pagina(INDEX, SITE)
     ca = pv["ypf-a"]["competencia"]
     assert (ca["n"], ca["promedio_litro"], ca["min_litro"], ca["max_litro"]) == (2, 6500, 6000, 7000)  # el no_equivalente (1000) no promedia
     assert pv["ypf-a"]["dif_pct"] == round((6500 / 4500 - 1) * 100, 1) == 44.4
