@@ -198,7 +198,7 @@ footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--lin
 <section id="cloudera">
   <span class="eyebrow">Cloudera</span>
   <h2>Cómo meterlo en Cloudera</h2>
-  <p>CML no baja nada de internet: el dato entra como <b>un archivo</b>. Se baja <code>paquete.zip</code> a mano, se pasa a la PC del trabajo, se sube al proyecto de CML y un Job lo levanta. Es el mismo archivo que hoy va a SharePoint.</p>
+  <p>CML no baja nada de internet: el dato entra como <b>un archivo</b>. Camino A: se baja <code>paquete.zip</code> a mano, se pasa a la PC del trabajo, se sube al proyecto de CML y un Job lo levanta. Es el mismo archivo que hoy va a SharePoint.</p>
 
   <div class="caminos">
     <div class="camino recomendado">
@@ -214,14 +214,18 @@ footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--lin
       <p>Por qué zip de CSV y no JSON: Spark, pandas e Impala leen CSV directo y <code>diccionario.csv</code> ya describe cada columna.</p>
     </div>
     <div class="camino">
-      <span class="tag desp">Después · camino B</span>
-      <h3>Correr el visor entero dentro de CML</h3>
-      <p>Es lo que se hizo con MAPA-NEGOCIO («modo espejo»). <code>server.py</code> es solo stdlib, así que arranca como Application de CML sin instalar nada.</p>
-      <ul>
-        <li>Necesita <code>data/</code> y <code>seed/</code> crudos, no el paquete. El repo es privado: habría que darle a CML un token de solo lectura, o sumar un endpoint <code>/api/bajada.zip</code> como el de MAPA-NEGOCIO.</li>
-        <li>La carga de Grok tiene que quedar apagada en Cloudera (sin clave ya se rechaza).</li>
-        <li>Conviene recién cuando el camino A esté andando y ciberseguridad apruebe el acceso.</li>
-      </ul>
+      <span class="tag rec">Implementado, sin probar en CML · camino B</span>
+      <h3>Correr la página entera dentro de CML</h3>
+      <p>Es lo que se hizo con MAPA-NEGOCIO («modo espejo»). <code>server.py</code> es solo stdlib, así que arranca como Application de CML sin instalar nada. Los datos llegan como un zip de los CSV tal cual (no JSON).</p>
+      <ol>
+        <li>Bajar los datos: <code>https://lubricantes.fln-data-analysis.com/api/bajada.zip</code> (celu) o <code>https://lubricantes-ypf.onrender.com/api/bajada.zip</code> (Render). Trae <code>data/</code> y <code>seed/</code> y un <code>bajada.json</code> con commit, último dato y hora. Lectura abierta, sin clave. ~2 MB.</li>
+        <li>Bajar el código: en GitHub, <b>Code &rarr; Download ZIP</b> del repo (a mano, sin token). Los modelos 3D (submódulo <code>site/modelos</code>) no vienen: la página anda igual, sin 3D.</li>
+        <li>Crear el proyecto de CML subiendo ese ZIP del código (queda <code>tools/</code>, <code>server.py</code>, <code>site/</code>…).</li>
+        <li>Subir el <code>bajada.zip</code> a <code>/home/cdsw/lubricantes/entrada_bajada/</code>.</li>
+        <li>Un <b>Job</b> diario corre <code>python tools/cml_paquete.py bajada</code>: valida el zip (<code>bajada.json</code>, <code>data/obs</code>, <code>seed/productos.csv</code>, <code>data/fuentes.csv</code>), rechaza una bajada más vieja que la actual (<code>--forzar</code> para aceptarla), y deja <code>espejo/</code> con reemplazo atómico; el zip pasa a <code>procesados/</code>. Si CML tiene salida a internet, <code>python tools/cml_paquete.py bajada --url</code> la baja sola del celu (o de Render).</li>
+        <li>Crear la <b>Application</b> con el script <code>tools/cml_app.py</code>. Toma el puerto de <code>CDSW_APP_PORT</code>, lee <code>espejo/</code>, escucha solo en 127.0.0.1 (CML hace de proxy), sin claves (la carga de Grok queda cerrada) y recarga sola cuando el Job deja una bajada nueva (cada 5 min). Si todavía no hay <code>espejo/</code>, sale diciendo cómo importar la primera.</li>
+      </ol>
+      <p>Probado en la PC de punta a punta (server, bajada, app, mismos números en la API, recarga con una bajada más nueva). <b>No probado en CML real</b>: permisos en <code>/home/cdsw</code>, Job programado, el proxy de la Application ni la salida a internet.</p>
     </div>
   </div>
 

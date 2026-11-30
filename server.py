@@ -259,7 +259,11 @@ def cargar(raiz):
 
 def firma_datos(raiz):
     """Qué versión de data/ hay en disco: el commit de HEAD del clon; sin git (o sin repo), el mtime de data/fuentes.csv.
-    Con git no se mira el mtime: mientras el recolector escribe a medias no cambia el commit, así no se recarga un estado a medio escribir."""
+    Con git no se mira el mtime: mientras el recolector escribe a medias no cambia el commit, así no se recarga un estado a medio escribir.
+    Con `bajada.json` en la raíz (espejo de CML) manda su commit+generado, antes que git: ahí la carpeta puede estar dentro de un repo git del proyecto, que no dice nada de los datos."""
+    b = leer_bajada(raiz)
+    if b:
+        return f"bajada:{b.get('commit', '')}:{b['generado']}"
     try:
         p = subprocess.run(["git", "rev-parse", "HEAD"], cwd=raiz, capture_output=True, text=True, timeout=10)
         if p.returncode == 0 and p.stdout.strip():
@@ -300,7 +304,8 @@ def salud():
     """Sin secretos: qué versión de datos se sirve y la fecha de la última observación. El estado del equipo vive en CELU-SERVIDOR."""
     obs = (Handler.datos or {}).get("obs") or []
     f = Handler.firma or ""
-    return {"ok": True, "commit": "" if f.startswith("mtime:") else f[:12],
+    commit = f.split(":")[1][:12] if f.startswith("bajada:") else "" if f.startswith("mtime:") else f[:12]
+    return {"ok": True, "commit": commit,
             "ultimo_dato": max((r["fecha"] for r in obs), default="")}
 
 
@@ -1040,6 +1045,51 @@ def bi_paquete(d, calc):
         z.writestr("diccionario.csv", chr(0xFEFF).encode() + a_csv("bi_diccionario", bi_diccionario()))
         z.writestr("LEEME.txt", chr(0xFEFF).encode() + leeme.encode())
     return buf.getvalue()
+
+
+# /api/bajada.zip: solo lo que cargar() lee (lista blanca; nunca logs, .correo_local, .ml_local ni marcadores). Es lo que Cloudera CML monta como espejo.
+BAJADA_FIJOS = ("data/fuentes.csv", "data/ml_oferta.csv", "data/imagenes.csv", "data/fx.csv", "data/macro/series.csv", "data/macro/energia.csv",
+                "seed/productos.csv", "seed/equivalencias.csv", "seed/grok_sitios.csv", "seed/macro_series.csv", "seed/marcas_empresas.csv",
+                "seed/cp_capitales.csv", "seed/envases_correo.csv", "seed/origen_fuentes.csv")
+BAJADA_DIRS = ("data/obs", "data/grok", "data/envios", "data/correo")
+_bajada_cache = {"firma": None, "zip": b""}
+_bajada_lock = threading.Lock()
+
+
+def bajada_archivos(raiz):
+    raiz = Path(raiz)
+    rels = [r for r in BAJADA_FIJOS if (raiz / r).is_file()]
+    for dr in BAJADA_DIRS:
+        rels += [f"{dr}/{p.name}" for p in sorted((raiz / dr).glob("*.csv"))]
+    return rels
+
+
+def leer_bajada(raiz):
+    """bajada.json de la raíz (lo deja `cml_paquete.py bajada` en el espejo de CML); None si falta o está roto."""
+    try:
+        b = json.loads((Path(raiz) / "bajada.json").read_text(encoding="utf-8"))
+        return b if isinstance(b, dict) and b.get("generado") else None
+    except (OSError, ValueError):
+        return None
+
+
+def bajada_zip(raiz, firma):
+    """Los CSV tal cual + bajada.json {commit, ultimo_dato, generado}. Cacheado por firma de datos: se arma una vez por versión."""
+    import zipfile
+    with _bajada_lock:
+        if _bajada_cache["firma"] == firma and _bajada_cache["zip"]:
+            return _bajada_cache["zip"]
+        prev = leer_bajada(raiz)  # un espejo que re-sirve la bajada conserva la hora de origen
+        s = salud()
+        meta = {"commit": s["commit"], "ultimo_dato": s["ultimo_dato"],
+                "generado": prev["generado"] if prev else datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for r in bajada_archivos(raiz):
+                z.write(Path(raiz) / r, r)
+            z.writestr("bajada.json", json.dumps(meta, indent=1))
+        _bajada_cache.update(firma=firma, zip=buf.getvalue())
+        return _bajada_cache["zip"]
 
 
 def desde_hasta(d, dias, desde=None, hasta=None):
@@ -2456,6 +2506,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.celdas(q)
         if nombre == "puesto":
             return self.puesto(q)
+        if nombre == "bajada.zip":  # datos tal cual para el espejo de CML (lectura abierta como el resto)
+            return self.enviar(200, bajada_zip(self.raiz, (self.firma, id(self.datos))), "application/zip", [("Content-Disposition", 'attachment; filename="bajada.zip"')])
         if nombre.startswith("bi/"):  # modelo estrella para Power BI: CSV con BOM (para que lea los acentos), sin filtro de país
             desde = q.get("desde", "")
             if desde and not RX_FECHA.fullmatch(desde):
@@ -3443,6 +3495,40 @@ def demo():
     zr = list(csv.DictReader(io.StringIO(zf.read("indice.csv").decode("utf-8-sig"))))
     assert len(zr) == len(c["indice"]) and len(list(csv.DictReader(io.StringIO(zf.read("precios.csv").decode("utf-8-sig"))))) == len(bp)
     assert "Ultimo dato" in zf.read("LEEME.txt").decode("utf-8-sig") and b"\\" not in zf.read("LEEME.txt") and get("/api/bi/paquete.zip")[0] == 200
+    # bajada.zip: la lista blanca tal cual, sin nada ignorado ni secretos, y bajada.json con la versión servida
+    raiz_ant, firma_ant = Handler.raiz, Handler.firma
+    Handler.raiz, Handler.firma = raiz, "f" * 40
+    try:
+        for ign in (".correo_local", ".ml_local", "recolector_casa.log", ".recolector_casa", "cron.log"):
+            (raiz / ign).write_text("SECRETO")
+        (raiz / "data" / "x.log").write_text("SECRETO")
+        (raiz / "data" / "obs" / "nota.txt").write_text("SECRETO")
+        bc, bb = get("/api/bajada.zip")
+        bz = zipfile.ZipFile(io.BytesIO(bb))
+        nb = set(bz.namelist())
+        assert bc == 200 and nb == set(bajada_archivos(raiz)) | {"bajada.json"} and {"data/fuentes.csv", "seed/productos.csv", "data/obs/2026-11.csv"} <= nb, nb
+        assert not any(n.startswith(".") or n.endswith((".log", ".txt")) or "correo_local" in n or "ml_local" in n for n in nb)
+        assert all(b"SECRETO" not in bz.read(n) for n in nb) and bz.read("data/fuentes.csv") == (raiz / "data" / "fuentes.csv").read_bytes()
+        bj = json.loads(bz.read("bajada.json"))
+        assert set(bj) == {"commit", "ultimo_dato", "generado"} and bj["commit"] == "f" * 12 and bj["ultimo_dato"] == salud()["ultimo_dato"] and bj["generado"].endswith("Z"), bj
+        assert get("/api/bajada.zip")[1] == bb   # cacheada: misma versión, mismo zip
+        # nada de lo servido está ignorado por git (en el repo real)
+        rp = [r for r in bajada_archivos(RAIZ)]
+        ig = subprocess.run(["git", "check-ignore", *rp], cwd=RAIZ, capture_output=True, text=True) if rp else None
+        assert ig is None or ig.returncode == 1, ig.stdout   # 1 = ninguno ignorado
+        # firma por bajada.json: manda sobre git y mtime; /salud muestra su commit; sin él, como siempre
+        (raiz / "bajada.json").write_text(json.dumps({"commit": "0123456789abcdef", "ultimo_dato": "x", "generado": "2026-11-30T10:00:00Z"}))
+        assert firma_datos(raiz) == "bajada:0123456789abcdef:2026-11-30T10:00:00Z"
+        Handler.firma = firma_datos(raiz)
+        assert salud()["commit"] == "0123456789ab"
+        (raiz / "bajada.json").write_text("{roto")
+        assert not firma_datos(raiz).startswith("bajada:")
+        (raiz / "bajada.json").unlink()
+        for ign in (".correo_local", ".ml_local", "recolector_casa.log", ".recolector_casa", "cron.log"):
+            (raiz / ign).unlink()
+        (raiz / "data" / "x.log").unlink(), (raiz / "data" / "obs" / "nota.txt").unlink()
+    finally:
+        Handler.raiz, Handler.firma = raiz_ant, firma_ant
     dg = {"obs_base": [], "grok_meses": {"m": [{**dict.fromkeys(GROK_ALM_F, ""), "tipo": "producto", "cargado": "2026-11-18T14:05:00Z"}]}}
     integrar_grok(dg)
     assert dg["obs"][0]["capturado"] == "2026-11-18T14:05:00Z"
