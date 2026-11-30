@@ -418,6 +418,8 @@ def demo_bajada(base):
 
 
 def demo():
+    assert argumentos(["bajada"], {"JOB_ARGUMENTS": "importar"}) == ["bajada"]
+    assert argumentos([], {"JOB_ARGUMENTS": "bajada --url"}) == ["bajada", "--url"] and argumentos([], {}) == []
     base = tempfile.mkdtemp(prefix="cml_test_")
     try:
         d = os.path.join(base, "dest")
@@ -490,8 +492,14 @@ def demo():
         shutil.rmtree(base, ignore_errors=True)
 
 
+def argumentos(argv, env=os.environ):
+    """En un Job de CML con Runtime PBJ los Arguments no llegan como argv, solo en JOB_ARGUMENTS."""
+    import shlex
+    return argv or shlex.split(env.get("JOB_ARGUMENTS", ""))
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(argumentos(sys.argv[1:])))
 
 
 # ---- Ejemplos (sin probar en CML) ----

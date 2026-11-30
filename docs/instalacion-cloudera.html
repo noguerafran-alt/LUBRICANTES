@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Instalar LUBRICANTES en Cloudera</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Guía de una columna: pasos numerados que se siguen de arriba abajo, con checkboxes que recuerda el navegador. */
+:root {
+  --bg: #f5f7f9; --panel: #ffffff; --ink: #14202b; --muted: #5a6875; --line: #d5dde4;
+  --accent: #0b5cad; --accent-soft: #e3eefa; --ok: #1f7a4a; --ok-soft: #e2f3e9;
+  --warn: #9a5b00; --warn-soft: #fbf0dc; --bad: #b02a2a; --bad-soft: #fbe5e5; --code: #eef2f5;
+  --display: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f161d; --panel: #16212b; --ink: #e4ebf1; --muted: #9aa9b6; --line: #2a3946;
+  --accent: #6cb0f5; --accent-soft: #173049; --ok: #5fcf92; --ok-soft: #15311f;
+  --warn: #f0b45a; --warn-soft: #3a2a10; --bad: #f08080; --bad-soft: #3b1b1b; --code: #1b2833; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f161d; --panel: #16212b; --ink: #e4ebf1; --muted: #9aa9b6; --line: #2a3946;
+  --accent: #6cb0f5; --accent-soft: #173049; --ok: #5fcf92; --ok-soft: #15311f;
+  --warn: #f0b45a; --warn-soft: #3a2a10; --bad: #f08080; --bad-soft: #3b1b1b; --code: #1b2833; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); }
+.wrap { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; display: grid; gap: 36px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); font-weight: 800; }
+h2 { font-size: 1.35rem; font-weight: 700; }
+h3 { font-size: 1rem; font-weight: 700; }
+p { margin: 0; }
+code { font-family: var(--mono); font-size: .88em; background: var(--code); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+.eyebrow { font: 600 .78rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lead { font-size: 1.05rem; color: var(--muted); }
+header, section { display: grid; gap: 14px; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 500 .8rem/1.35 var(--mono); padding: 6px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); }
+.chip.ok { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
+.chip.warn { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
+
+/* mapa de lo que se arma */
+.mapa { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pieza { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 4px; align-content: start; }
+.pieza b { font-family: var(--display); }
+.pieza small { color: var(--muted); font-size: .85rem; line-height: 1.45; }
+@media (max-width: 700px) { .mapa { grid-template-columns: 1fr; } }
+
+/* pasos */
+.paso { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
+.paso > .tit { display: flex; gap: 12px; align-items: baseline; }
+.num { flex: none; font: 700 .9rem/1 var(--mono); color: var(--accent); background: var(--accent-soft); border-radius: 999px; width: 30px; height: 30px; display: grid; place-items: center; }
+.paso ol, .paso ul { margin: 0; padding-left: 22px; display: grid; gap: 7px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: .92rem; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 10px; }
+.check input { margin-top: 4px; accent-color: var(--ok); width: 16px; height: 16px; flex: none; }
+.check:has(input:checked) { color: var(--ok); }
+.paso:has(.check input:checked) { border-color: var(--ok); }
+.campos { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: .92rem; }
+.campos dt { font: 500 .85rem var(--mono); color: var(--muted); }
+.campos dd { margin: 0; min-width: 0; }
+@media (max-width: 560px) { .campos { grid-template-columns: 1fr; } .campos dd { margin-bottom: 6px; } }
+
+.codigo { position: relative; min-width: 0; }
+pre { margin: 0; background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 14px 14px 14px; padding-right: 78px; overflow-x: auto; font: .84rem/1.55 var(--mono); white-space: pre; }
+.copiar { position: absolute; top: 8px; right: 8px; font: 500 .78rem var(--mono); padding: 5px 9px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.copiar:focus-visible, a:focus-visible, .check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nota { font-size: .9rem; color: var(--muted); }
+.aviso { border: 1px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 6px; font-size: .92rem; display: grid; gap: 6px; }
+.bien { border: 1px solid var(--ok); background: var(--ok-soft); padding: 10px 14px; border-radius: 6px; font-size: .92rem; }
+
+.tabla { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: .9rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 .76rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--code); }
+tr:last-child td { border-bottom: 0; }
+footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 6px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<header>
+  <span class="eyebrow">LUBRICANTES · Cloudera Machine Learning (CML)</span>
+  <h1>Instalar la página de LUBRICANTES en Cloudera</h1>
+  <p class="lead">Paso a paso para montar el visor completo dentro de CML, con el mismo login que en el celu y Render (ADMIN, RTIC, COMERCIAL). Tildá cada paso a medida que lo terminás; el navegador lo recuerda.</p>
+  <div class="chips">
+    <span class="chip ok">Probado en la PC de punta a punta</span>
+    <span class="chip warn">Primera vez dentro de CML real</span>
+    <span class="chip">Python 3.9 o más · sin instalar paquetes</span>
+  </div>
+</header>
+
+<section>
+  <h2>Qué vas a armar</h2>
+  <div class="mapa">
+    <div class="pieza"><span class="eyebrow">1 · Proyecto</span><b>El código</b><small>El repo bajado de GitHub con «Download ZIP». No necesita <code>pip install</code>: es Python puro.</small></div>
+    <div class="pieza"><span class="eyebrow">2 · Job</span><b>Los datos</b><small>Importa <code>bajada.zip</code> (precios, índices, fuentes) a <code>/home/cdsw/lubricantes/espejo/</code>. Diario.</small></div>
+    <div class="pieza"><span class="eyebrow">3 · Application</span><b>La página</b><small>Corre <code>tools/cml_app.py</code>: el visor con login. Toma sola cada bajada nueva (cada 5 min).</small></div>
+  </div>
+  <div class="aviso">
+    <p><b>En Cloudera la página es de solo lectura.</b> No existe la pestaña Cargar, no aparece Grok y las fotos de las tiendas pueden no verse si CML no tiene internet. Los modelos 3D tampoco vienen en el ZIP de GitHub (son un submódulo): la página anda igual, sin 3D.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Antes de empezar</h2>
+  <ul>
+    <li>Un usuario de CML con permiso para <b>crear un proyecto</b>, <b>un Job</b> y <b>una Application</b>.</li>
+    <li>Un Runtime con editor <b>Workbench</b> y <b>Python 3.9 o más</b> (con 3.8 la página arranca pero el Mapa y Mercado fallan).</li>
+    <li>El OK de ciberseguridad para pasar el archivo de datos: son precios públicos, sin credenciales, de un dominio propio.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Pasos</h2>
+
+  <article class="paso" id="p1">
+    <div class="tit"><span class="num">1</span><h3>Bajar los dos archivos en tu PC</h3></div>
+    <ol>
+      <li><b>El código:</b> entrá a <a href="https://github.com/noguerafran-alt/LUBRICANTES" rel="noopener">github.com/noguerafran-alt/LUBRICANTES</a> con tu cuenta (el repo es privado) → botón verde <b>Code</b> → <b>Download ZIP</b>. Baja <code>LUBRICANTES-main.zip</code>.
+        <p class="nota">Tiene que ser del 30/11/2026 o posterior: desde ese día trae el login (<code>seed/usuarios.csv</code> y <code>site/login.html</code>).</p></li>
+      <li><b>Los datos</b> (~2 MB): abrí <a href="https://lubricantes.fln-data-analysis.com/api/bajada.zip">lubricantes.fln-data-analysis.com/api/bajada.zip</a> (el celu).
+        <p class="nota">Si no abre (celu sin conexión), usá <a href="https://lubricantes-ypf.onrender.com/api/bajada.zip">lubricantes-ypf.onrender.com/api/bajada.zip</a> (Render; la primera vez puede tardar un minuto en despertar). Es el mismo contenido.</p></li>
+      <li>Pasá los dos archivos a la PC del trabajo, por el medio que permita YPF.</li>
+    </ol>
+    <label class="check"><input type="checkbox" data-paso="p1"> Tengo <code>LUBRICANTES-main.zip</code> y <code>bajada.zip</code> en la PC del trabajo.</label>
+  </article>
+
+  <article class="paso" id="p2">
+    <div class="tit"><span class="num">2</span><h3>Crear el proyecto y subir el código</h3></div>
+    <ol>
+      <li>En CML: <b>Projects → New Project</b>. Nombre: <code>lubricantes</code>. En <b>Initial Setup</b> elegí <b>Blank</b> (vacío). Runtime: Editor <b>Workbench</b> (no «PBJ Workbench» ni JupyterLab), Kernel <b>Python 3.9</b> o más, Edition <b>Standard</b>. Crear.</li>
+      <li>En el proyecto, pestaña <b>Files</b> → <b>Upload</b> → subí <code>LUBRICANTES-main.zip</code> tal cual (sin descomprimir).</li>
+      <li>Abrí una sesión: <b>New Session</b> → Editor <b>Workbench</b>, el mismo Runtime, recurso chico (1 vCPU / 2 GB) → <b>Start Session</b>. Cuando arranque, abrí <b>Terminal Access</b>.</li>
+      <li>En la terminal, pegá esto. Descomprime con Python (no hace falta <code>unzip</code>) y deja los archivos en la raíz del proyecto:</li>
+    </ol>
+    <div class="codigo"><button class="copiar" type="button">Copiar</button><pre>cd /home/cdsw
+python3 -m zipfile -e LUBRICANTES-main.zip .
+cp -r LUBRICANTES-main/. .
+rm -rf LUBRICANTES-main LUBRICANTES-main.zip
+ls server.py tools/cml_app.py tools/cml_paquete.py seed/usuarios.csv site/login.html</pre></div>
+    <p class="nota">El último <code>ls</code> tiene que listar los 5 archivos sin error. Si alguno falta, el ZIP es viejo: volvé al paso 1.</p>
+    <label class="check"><input type="checkbox" data-paso="p2"> En <b>Files</b> veo <code>server.py</code>, <code>tools/</code>, <code>site/</code> y <code>seed/</code> en la raíz del proyecto.</label>
+  </article>
+
+  <article class="paso" id="p3">
+    <div class="tit"><span class="num">3</span><h3>Subir los datos e importarlos por primera vez</h3></div>
+    <ol>
+      <li>En la misma terminal, creá la carpeta de entrada:</li>
+    </ol>
+    <div class="codigo"><button class="copiar" type="button">Copiar</button><pre>mkdir -p /home/cdsw/lubricantes/entrada_bajada</pre></div>
+    <ol start="2">
+      <li>En <b>Files</b>, entrá a <code>lubricantes/entrada_bajada/</code> → <b>Upload</b> → subí <code>bajada.zip</code>. Si no ves la carpeta, recargá la página (F5).</li>
+      <li>Volvé a la terminal e importalo:</li>
+    </ol>
+    <div class="codigo"><button class="copiar" type="button">Copiar</button><pre>python3 tools/cml_paquete.py bajada</pre></div>
+    <div class="bien">Tiene que terminar en <code>OK: último dato AAAA-MM-DD, commit …, generada …, N archivos -&gt; /home/cdsw/lubricantes/espejo</code> (en noviembre, 18 archivos; suma 4 por mes). El zip pasa solo a <code>lubricantes/procesados/</code>.</div>
+    <p class="nota">Si el zip quedó en la raíz del proyecto por error, importalo igual con <code>python3 tools/cml_paquete.py bajada /home/cdsw/bajada.zip</code>. Si dice <code>RECHAZADO</code>, mirá la tabla de problemas al final.</p>
+    <label class="check"><input type="checkbox" data-paso="p3"> La importación dio <code>OK</code> y existe <code>lubricantes/espejo/</code>.</label>
+  </article>
+
+  <article class="paso" id="p4">
+    <div class="tit"><span class="num">4</span><h3>Ver si CML tiene salida a internet</h3></div>
+    <p>Define si el Job baja los datos solo o si los subís a mano. En la terminal:</p>
+    <div class="codigo"><button class="copiar" type="button">Copiar</button><pre>curl -s -m 20 https://lubricantes-ypf.onrender.com/salud; echo
+curl -s -m 20 https://lubricantes.fln-data-analysis.com/salud; echo</pre></div>
+    <ul>
+      <li><b>Si alguna devuelve</b> <code>{"ok": true, …}</code>: hay salida. En el paso 5 usá los argumentos <code>bajada --url</code>.</li>
+      <li><b>Si las dos quedan en blanco o dan timeout:</b> mirá si ya hay un proxy cargado con <code>echo $HTTPS_PROXY</code> (si devuelve algo, lo puso el administrador y no hay salida igual). Si está vacío, probá de nuevo con el proxy de YPF (<code>export HTTPS_PROXY=http://&lt;proxy&gt;:&lt;puerto&gt;</code> y repetí). Si con el proxy anda, en el paso 5 cargá también la variable <code>HTTPS_PROXY</code> en el Job. Si no anda de ninguna forma: sin salida, usá <code>bajada</code> a secas y subí el zip a mano.</li>
+    </ul>
+    <label class="check"><input type="checkbox" data-paso="p4"> Sé si CML tiene salida (con o sin proxy).</label>
+  </article>
+
+  <article class="paso" id="p5">
+    <div class="tit"><span class="num">5</span><h3>Crear el Job de datos</h3></div>
+    <p><b>Jobs → New Job</b> y completá:</p>
+    <dl class="campos">
+      <dt>Name</dt><dd><code>LUBRICANTES bajada</code></dd>
+      <dt>Script</dt><dd><code>tools/cml_paquete.py</code></dd>
+      <dt>Arguments</dt><dd><code>bajada --url</code> si hay salida · <code>bajada</code> si no</dd>
+      <dt>Runtime</dt><dd>El mismo del proyecto: Editor Workbench, Python 3.9 o más</dd>
+      <dt>Schedule</dt><dd><b>Con salida:</b> Recurring → todos los días, 10:00 (los datos del día ya están). <b>Sin salida:</b> Manual (lo corrés después de cada subida)</dd>
+      <dt>Resources</dt><dd>1 vCPU / 2 GB</dd>
+      <dt>Set environment variables</dt><dd>Solo si tuviste que poner el proxy a mano: <code>HTTPS_PROXY</code> = la dirección del proxy</dd>
+    </dl>
+    <p>Crealo y apretá <b>Run</b> una vez para probarlo.</p>
+    <div class="bien">En <b>History</b> del Job, el run tiene que quedar en verde. Entrá al run para ver la salida: termina en <code>OK: último dato …</code>. Una bajada igual a la que ya está también da OK.</div>
+    <label class="check"><input type="checkbox" data-paso="p5"> El Job corrió en verde.</label>
+  </article>
+
+  <article class="paso" id="p6">
+    <div class="tit"><span class="num">6</span><h3>Crear la Application (la página)</h3></div>
+    <ol>
+      <li>Generá un secreto para las sesiones. En la terminal:</li>
+    </ol>
+    <div class="codigo"><button class="copiar" type="button">Copiar</button><pre>python3 -c "import secrets; print(secrets.token_hex(32))"</pre></div>
+    <p class="nota">Copiá el resultado (64 caracteres). Sin este secreto la página anda igual, pero cada reinicio de la Application obliga a todos a volver a entrar.</p>
+    <ol start="2">
+      <li><b>Applications → New Application</b> y completá:</li>
+    </ol>
+    <dl class="campos">
+      <dt>Name</dt><dd><code>LUBRICANTES</code></dd>
+      <dt>Subdomain</dt><dd><code>lubricantes</code> (o el que esté libre)</dd>
+      <dt>Script</dt><dd><code>tools/cml_app.py</code></dd>
+      <dt>Runtime</dt><dd>Editor Workbench, Kernel Python 3.9 o más, Edition Standard (lo mismo del proyecto)</dd>
+      <dt>Resource Profile</dt><dd>1 vCPU / 2 GB</dd>
+      <dt>Set environment variables</dt><dd><code>LUB_SESION_SECRETO</code> = el secreto del punto 1</dd>
+      <dt>Acceso</dt><dd>Si ves <b>Enable Unauthenticated Access</b>, dejalo sin tildar: entra solo quien tenga usuario de CML, y además pide el login de LUBRICANTES. Si no aparece, está bien (lo maneja el administrador)</dd>
+    </dl>
+    <p><b>Create Application</b> y esperá que pase a <b>Running</b> (1 o 2 minutos). Después abrí su URL.</p>
+    <p class="nota">Si queda en Failed, abrí sus <b>Logs</b>: el motivo está ahí (ver la tabla de problemas).</p>
+    <label class="check"><input type="checkbox" data-paso="p6"> La Application está en Running y su URL abre la pantalla de login.</label>
+  </article>
+
+  <article class="paso" id="p7">
+    <div class="tit"><span class="num">7</span><h3>Probar la página</h3></div>
+    <ol>
+      <li>Entrá con <code>ADMIN</code> / <code>ADMIN</code>: tenés que ver Visualizador, Mercado, Mapa, Comparador, Evolución, Índice, Fuentes y Cobertura (Cargar no existe en Cloudera). En Fuentes no aparece Grok.</li>
+      <li><b>Salir</b> y entrá con <code>RTIC</code> / <code>RTIC</code>: no tiene que ver Fuentes ni Cobertura.</li>
+      <li>Probá una contraseña mala: dice «usuario o contraseña incorrectos». Ojo: con 5 fallos seguidos te bloquea 15 minutos.</li>
+      <li>Agregale <code>/salud</code> a la URL: muestra el <code>commit</code> y el <code>ultimo_dato</code> de la bajada importada.</li>
+    </ol>
+    <label class="check"><input type="checkbox" data-paso="p7"> ADMIN y RTIC entran y ven lo que corresponde a cada uno.</label>
+  </article>
+</section>
+
+<section>
+  <h2>El día a día</h2>
+  <div class="tabla"><table>
+    <thead><tr><th>Qué</th><th>Cómo</th></tr></thead>
+    <tbody>
+      <tr><td>Datos nuevos <b>con salida</b></td><td>Nada: el Job baja e importa solo cada día; la página los toma sola en menos de 5 minutos.</td></tr>
+      <tr><td>Datos nuevos <b>sin salida</b></td><td>Bajás <code>bajada.zip</code> en tu PC (paso 1), lo subís a <code>lubricantes/entrada_bajada/</code> y corrés el Job (Run).</td></tr>
+      <tr><td>Código nuevo (cambios en la página)</td><td>Bajás otro <code>LUBRICANTES-main.zip</code>, lo subís y repetís los comandos del paso 2 (pisa el código, no toca <code>lubricantes/</code>). Después, en la Application: <b>Restart</b>.</td></tr>
+      <tr><td>Cambiar contraseñas</td><td>Se cambian en el repo, no en CML: <code>python server.py usuario &lt;NOMBRE&gt; &lt;admin|usuario&gt;</code> en la PC, commit, y llegan con el próximo código. Hoy son iguales al usuario: cambiarlas antes de compartir la página.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="aviso"><p><b>No borres la carpeta <code>lubricantes/</code></b> al actualizar el código: ahí viven los datos importados (<code>espejo/</code>) y el historial (<code>procesados/</code>).</p></div>
+</section>
+
+<section>
+  <h2>Si algo falla</h2>
+  <div class="tabla"><table>
+    <thead><tr><th>Qué ves</th><th>Por qué</th><th>Qué hacer</th></tr></thead>
+    <tbody>
+      <tr><td>La Application falla y el log dice <code>Todavía no hay datos en …/espejo</code></td><td>No se importó ninguna bajada.</td><td>Hacé el paso 3 y reiniciá la Application.</td></tr>
+      <tr><td><code>RECHAZADO: no hay ningún .zip en …/entrada_bajada</code></td><td>El Job corrió sin zip subido (sin salida a internet).</td><td>Subí el zip y volvé a correrlo, o pasá el Job a <code>bajada --url</code> si hay salida.</td></tr>
+      <tr><td><code>RECHAZADO: la bajada … es más vieja que el espejo actual</code></td><td>Subiste un zip más viejo que el ya importado.</td><td>Bajá uno nuevo. Para forzarlo igual: <code>python3 tools/cml_paquete.py bajada --forzar</code>.</td></tr>
+      <tr><td>El Job falla sin hacer nada y muestra la ayuda de <code>cml_paquete.py</code></td><td>No le llegaron los Arguments (código anterior al 30/11).</td><td>Bajá el código de nuevo (paso 1) y repetí el paso 2.</td></tr>
+      <tr><td><code>RECHAZADO: ningún servidor respondió</code></td><td>El Job con <code>--url</code> no llega a internet.</td><td>Agregá <code>HTTPS_PROXY</code> al Job o pasalo a <code>bajada</code> a secas con subida manual.</td></tr>
+      <tr><td>Nadie puede entrar y el log dice <code>no hay seed/usuarios.csv</code></td><td>El código subido es anterior al login.</td><td>Bajá el ZIP de nuevo (paso 1) y repetí el paso 2.</td></tr>
+      <tr><td>«demasiados intentos fallidos; probá de nuevo más tarde»</td><td>5 fallos desde la misma IP.</td><td>Esperá 15 minutos o reiniciá la Application.</td></tr>
+      <tr><td>Cada tanto hay que volver a entrar</td><td>Falta <code>LUB_SESION_SECRETO</code> y la Application se reinició.</td><td>Cargá la variable (paso 6) y reiniciá.</td></tr>
+      <tr><td>Faltan las fotos de los productos</td><td>Vienen de las tiendas; CML no tiene internet.</td><td>Nada: es normal y no afecta los números.</td></tr>
+      <tr><td>No aparece la vista 3D</td><td>Los modelos son un submódulo que no viene en el ZIP.</td><td>Nada: la página anda sin 3D.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>
+  <p>Fuente: <code>tools/cml_app.py</code>, <code>tools/cml_paquete.py</code>, <code>server.py</code>, <code>CLAUDE.md</code> y <code>ESTADO.md</code> del repo LUBRICANTES, al 30/11/2026.</p>
+  <p>Probado en la PC de punta a punta: bajada → importación → Application, con los mismos números que el celu. Nada se probó todavía dentro de CML real: permisos en <code>/home/cdsw</code>, el proxy de la Application y la salida a internet salen de esta primera instalación.</p>
+  <p>El mapa completo de la ruta de datos está en <code>docs/flujo-datos-cloudera.html</code>.</p>
+</footer>
+
+</main>
+<script>
+document.querySelectorAll(".copiar").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var t = b.parentElement.querySelector("pre").textContent;
+    function listo(m) { b.textContent = m; setTimeout(function () { b.textContent = "Copiar"; }, 1800); }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(function () { listo("Copiado"); }, function () { listo("Seleccioná y copiá"); });
+    else { var r = document.createRange(); r.selectNodeContents(b.parentElement.querySelector("pre")); var s = getSelection(); s.removeAllRanges(); s.addRange(r); listo("Ctrl+C"); }
+  });
+});
+var CLAVE = "lub_cml_pasos";
+var hechos = {};
+try { hechos = JSON.parse(localStorage.getItem(CLAVE) || "{}"); } catch (e) { hechos = {}; }
+document.querySelectorAll(".check input").forEach(function (c) {
+  c.checked = !!hechos[c.dataset.paso];
+  c.addEventListener("change", function () {
+    hechos[c.dataset.paso] = c.checked;
+    try { localStorage.setItem(CLAVE, JSON.stringify(hechos)); } catch (e) {}
+  });
+});
+</script>
+</body>
+</html>
