@@ -2730,8 +2730,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.enviar(200, b"User-agent: *\nDisallow: /\n", "text/plain; charset=utf-8")
         if u.path in ("/", "/index.html"):  # solo se sirve este archivo: no hay path traversal posible
             s = self.sesion()  # sin sesión, la pantalla de login (el visor no sale del server)
-            if s and s[1] == "carga":
-                return self.json(403, MSJ_CARGA)
+            if s and s[1] == "carga":  # su única pantalla: pegar el CSV y enviar
+                return self.enviar(200, (SITE / "carga.html").read_bytes(), "text/html; charset=utf-8", [("Cache-Control", "no-store")])
             return self.enviar(200, pagina(INDEX, SITE, s) if s else (SITE / "login.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/ml-callback":  # Redirect URI de la app de ML: solo muestra la dirección para pegarla en `ml.py autorizar`
             return self.enviar(200, (SITE / "ml-callback.html").read_bytes(), "text/html; charset=utf-8", [("Cache-Control", "no-store")])
@@ -3790,7 +3790,10 @@ def demo():
     assert pedir("/api/cargar", b"x", None, "text/csv")[0] == 401 and pedir("/api/cargar", b"x", ru, "text/csv")[0] == 403 and pedir("/api/cargar", b"x", co, "text/csv")[0] == 403
     gr = COOK("GROK")   # rol carga: solo yo, login, logout y cargar; el resto, 403
     assert pedir("/api/cargar", b"", gr, "text/csv")[0] not in (401, 403) and json.loads(get("/api/yo", gr)[1]) == {"usuario": "GROK", "rol": "carga"}
-    assert all(get(r, gr)[0] == 403 for r in ("/", "/api/vitrina", "/api/fuentes", "/api/productos", "/api/obs?mes=2026-11&formato=csv"))
+    pc = get("/", gr)   # GROK en `/` cae en la pantalla de carga, no en el visor
+    assert pc[0] == 200 and b'id="csv"' in pc[1] and b'data-tab="visualizador"' not in pc[1] and get("/index.html", gr)[1] == pc[1]
+    assert b'data-tab="visualizador"' in get("/", ad)[1] and b'id="csv"' not in get("/", ad)[1] and b'id="csv"' not in get("/", ru)[1] and get("/", SIN)[1] == (SITE / "login.html").read_bytes()
+    assert all(get(r, gr)[0] == 403 for r in ("/api/vitrina", "/api/fuentes", "/api/productos", "/api/obs?mes=2026-11&formato=csv"))
     assert get("/api/bi/precios", gr)[0] == 200 and login("GROK", "GROK")[0] == 200 and pedir("/logout", b"", gr)[0] == 200
     assert pedir("/api/otra", b"x", ad)[0] == 404 and pedir("/api/bi/precios", b"x", ad)[0] == 404   # POST solo para /login, /logout y /api/cargar
     st, hd, cu = login("rtic", "RTIC")

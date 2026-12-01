@@ -37,6 +37,16 @@ No deducir la provincia del domicilio de la empresa. Una provincia que no existe
 
 Un POST automático necesita la cookie de sesión de ADMIN o del usuario de carga (rol `carga`, ver abajo) (`POST /login` con `usuario` y `contrasena`, y reenviar la cookie `lub_sesion`); sin sesión da 401 y con otro rol 403. Cuerpo = el CSV, `Content-Type: text/csv` (o `text/plain`; también sirve un formulario con el campo `csv`).
 
+## Task de Grok en modo agente (con navegador)
+
+El usuario **GROK** (rol `carga`) al entrar a la URL ve solo la pantalla «Carga de relevamientos» (`site/carga.html`): un recuadro, el botón **Enviar** y el resultado. No ve ningún dato. La contraseña está en `.carga_local` (fuera del repo); no se escribe en la Task ni en el repo.
+
+Instrucción para sumar al final de la Task (poner la contraseña a mano en la Task de Grok, no acá):
+
+```
+Cuando tengas el CSV final, entrá a https://lubricantes-ypf.onrender.com con el navegador. Iniciá sesión con usuario GROK y la contraseña que te di. Pegá el CSV completo, sin cambios, en el recuadro grande y apretá Enviar. Esperá el resultado y copialo en tu respuesta: «Carga OK: N filas guardadas ...» o «Error <código>: ...» con la lista de filas rechazadas. Si dice que la sesión venció, volvé a iniciar sesión y reenviá. No abras otras páginas.
+```
+
 ## Carga automática (script o n8n)
 
 `python tools/cargar_grok.py <archivo.csv | -> [--url URL]` hace el login, manda el CSV a `POST /api/cargar`, imprime la respuesta y sale con código distinto de 0 si no fue ok (URL por defecto: https://lubricantes-ypf.onrender.com). Usa el usuario **GROK**, de rol `carga`: solo puede cargar; en cualquier otra ruta, incluido el visor, da 403. Credenciales en las variables `LUB_CARGA_USUARIO` y `LUB_CARGA_CONTRASENA`, o en el archivo `.carga_local` de la raíz del repo (JSON `{"usuario","contrasena","url"?}`, ignorado por git); nunca por argumento. Un login con 429 = demasiados fallos desde esa IP, esperar 15 min.

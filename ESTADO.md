@@ -1,5 +1,12 @@
 # ESTADO
 
+## Pantalla de carga para el rol carga (2026-12-01, rama lub-carga-ui)
+- Pedido del usuario: que el modo agente de Grok (navegador) entre, haga login como GROK, pegue el CSV y apriete Enviar, sin ver datos.
+- `site/carga.html` (nueva; mismo logo/tema que login): `<form method=post action=/api/cargar>` con textarea `csv`, Enviar, Salir y `#resultado` (role=status). El JS manda `text/csv` por fetch y escribe «Carga OK: N filas guardadas (V verificadas, NV sin verificar), D duplicadas reemplazadas, commit ...» o «Error <status>: ...» + filas con error; 401 = «La sesión venció» con link a `/`; vacío no envía.
+- `server.py`: `GET /` y `/index.html` con rol `carga` sirven carga.html (`no-store`) en vez del 403; `/api/*` para `carga` sigue 403 salvo `yo`. `login.html` ya hacía `location.reload()`, así que GROK cae ahí sin cambios. Asserts en `demo()`: `test` OK.
+- Probado por HTTP contra un server local temporal (usuario GROK en una copia fuera del repo): login, `/` = carga.html, `/api/vitrina` 403, CSV inválido (400 con mensaje), CSV válido (ok, «solo local»). Docs: CLAUDE.md, docs/grok-task.md (sección modo agente).
+- NO verificado: el render en un navegador real ni a 375 px (no hubo navegador a mano; el JS solo pasó `node --check`); Grok agente de verdad.
+
 ## Usuario de carga para Grok (2026-12-01, rama lub-carga)
 - Pedido del usuario: un usuario que solo cargue, para que un script o n8n suba el CSV de la Task de Grok sin ADMIN. Sin auth nueva (ni token ni X-API-Key ni Basic): se reusa el login con cookie.
 - `server.py`: `ROLES` suma `carga`. `carga` puede `POST /login`, `/logout`, `GET /api/yo` y `POST /api/cargar` (ahora admin o carga); todo otro GET con sesión (`/` y `/api/*`) da 403 con «este usuario solo puede cargar por POST /api/cargar»; lo abierto sin sesión no cambia. `python server.py usuario <NOMBRE> <admin|usuario|carga>`. Asserts en `demo()` (carga: cargar permitido, `/`, `/api/vitrina`, `/api/fuentes` 403; usuario sigue 403 en cargar). `test` OK.
