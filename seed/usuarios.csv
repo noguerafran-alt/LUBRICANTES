@@ -2,3 +2,4 @@ usuario,rol,hash
 ADMIN,admin,pbkdf2_sha256$600000$M0MgG9NqhDvU+0Dshf3xUg==$57ZTc6n68TN1B5zbxp6Q6ETO+ZeZvb1qSY+uv6aLRaA=
 COMERCIAL,usuario,pbkdf2_sha256$600000$OK/bU30j60PrjWlc9Etxaw==$nLiU9mWnmopRCLbisjFju4wcKx+o5tVnsK/dxI6ctNQ=
 RTIC,usuario,pbkdf2_sha256$600000$qzLdofgq42B1n0YDAnKvLg==$zjdzJ2dzUh6K1zGrrk1Y5XPg7hxWvqj+sOvb8UhxlnE=
+GROK,carga,pbkdf2_sha256$600000$7Tu7tAfAN5iZfMHS9vKaOg==$UJmCXzPo4RMLk6f9sXwGpP+yssYa75hWuEafWVUGUwo=
