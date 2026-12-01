@@ -31,6 +31,7 @@ from pathlib import Path
 from statistics import median, quantiles
 from urllib.parse import parse_qs, urlsplit
 
+import comercial
 import macro
 import normalizar
 from ml import UA
@@ -2620,8 +2621,8 @@ def pagina(index, site, sesion=None):
     aunque el server diga 60 s, así que la URL tiene que cambiar con el contenido. Se calcula por pedido (son ~100 KB).
     `__SESION__` = {usuario, rol} de quien pide (solo decide qué muestra el visor; la autorización real es de la API)."""
     h = hashlib.sha1()
-    for f in sorted([*site.glob("*.js"), *site.glob("*.mjs")]):
-        h.update(f.name.encode() + f.read_bytes())
+    for f in sorted([*site.glob("*.js"), *site.glob("*.mjs"), *site.glob("loop4d/*.js")]):  # loop4d/: copia del motor 3D, también se pide con ?v=
+        h.update(f.relative_to(site).as_posix().encode() + f.read_bytes())
     yo = json.dumps({"usuario": sesion[0], "rol": sesion[1]} if sesion else None).replace("<", "\\u003c")
     html = index.read_bytes().replace(b"__V__", h.hexdigest()[:10].encode()).replace(b"__SESION__", yo.encode())
     if modo_cloudera():
@@ -2769,6 +2770,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(403, {"error": "solo para el rol admin"})
         if modo_cloudera() and nombre in ("grok", "grok_sitios"):  # sin carga de relevamientos en el visor de Cloudera
             return self.json(404, {"error": "no existe"})
+        if nombre == "comercial":  # puntos de la app YPF: solo existen dentro de CML (LUB_COMERCIAL); con sesión, como el resto
+            return self.json(200, comercial.leer(os.environ.get("LUB_COMERCIAL")))
         if nombre == "fx":  # cotizaciones disponibles de una moneda (alimenta el selector de fecha del visor)
             mon = (q.get("moneda") or "").upper()
             if mon not in ("ARS", "BRL"):
@@ -3771,6 +3774,8 @@ def demo():
         return pedir("/login", cuerpo, extra, "application/x-www-form-urlencoded" if form else "application/json")
     vistos = []   # todo lo que sale por HTTP: ni un hash ni una contraseña (salvo el nombre del usuario) tiene que aparecer
     ru, co, ad = COOK("RTIC"), COOK("COMERCIAL"), COOK("ADMIN")
+    assert get("/api/comercial", SIN)[0] == 401 and get("/api/comercial", ru)[0] == 200 and json.loads(get("/api/comercial", ru)[1])["disponible"] is False   # sin LUB_COMERCIAL: «solo en Cloudera»
+    assert not [r for r in (*BAJADA_FIJOS, *BAJADA_DIRS) if "comercial" in r]   # los datos de la app YPF no viajan en bajada.zip ni en paquete.zip
     assert get("/api/vitrina", SIN)[0] == 401 and get("/api/vitrina", {"Cookie": "lub_sesion=basura"})[0] == 401 and get("/api/yo", SIN)[0] == 401   # sin sesión: cerrado
     assert get("/api/bi/precios", SIN)[0] == 200 and get("/api/bi/diccionario", SIN)[0] == 200 and get("/salud", SIN)[0] == 200 and get("/robots.txt", SIN)[0] == 200   # abiertos a propósito
     assert get("/ml-callback", SIN)[0] == 200 and get("/favicon.svg", SIN)[0] == 200 and get("/vendor/three.module.min.js", SIN)[0] == 200
@@ -3842,13 +3847,20 @@ def demo():
     assert "immutable" in pv.headers["Cache-Control"]
     ix = get("/")[1].decode()
     assert "__V__" not in ix and re.search(r"indice3d\.js\?v=[0-9a-f]{10}\b", ix)
+    assert re.search(r"loop4d/loop4d\.js\?v=[0-9a-f]{10}\b", ix)   # el motor 3D del Mapa comercial entra al importmap con ?v=
+    lj = urllib.request.urlopen(base + "/loop4d/loop4d.js?v=x")
+    assert lj.headers["Content-Type"].startswith("text/javascript") and "immutable" in lj.headers["Cache-Control"] and urllib.request.urlopen(base + "/loop4d/OrbitControls.js").status == 200
     with tempfile.TemporaryDirectory() as td:  # la versión cambia con cualquier módulo propio
         tp = Path(td)
         (tp / "i.html").write_bytes(b"__V__")
         (tp / "a.js").write_bytes(b"1")
+        (tp / "loop4d").mkdir()
+        (tp / "loop4d" / "m.js").write_bytes(b"1")
         v1 = pagina(tp / "i.html", tp)
         (tp / "a.js").write_bytes(b"2")
-        assert v1 != pagina(tp / "i.html", tp) and b"__V__" not in v1
+        v2 = pagina(tp / "i.html", tp)
+        (tp / "loop4d" / "m.js").write_bytes(b"2")
+        assert v1 != v2 and v2 != pagina(tp / "i.html", tp) and b"__V__" not in v1   # el motor de site/loop4d/ también cambia la versión
     with tempfile.TemporaryDirectory() as td:  # GLB: tipo, cache de un día sin immutable, auth, y "modelo" en la vitrina
         global MODELOS
         previo, MODELOS = MODELOS, Path(td)

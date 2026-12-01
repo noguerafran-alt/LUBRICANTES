@@ -22,6 +22,7 @@ def preparar(env=os.environ):
         env["PORT"] = env["CDSW_APP_PORT"]
     env["LUB_DATOS"] = espejo
     env["LUB_MODO"] = "cloudera"  # server.modo_cloudera(): la página no nombra a Grok y no tiene la pestaña Cargar
+    env["LUB_COMERCIAL"] = os.path.join(env.get("LUB_DESTINO", DESTINO), "comercial", "puntos.csv")  # datos internos de la app YPF: fuera de espejo/ (se pisa con cada bajada) y de git
     env.setdefault("LUB_RECARGA_MIN", "5")
     for k in ("GH_CARGA_TOKEN", "RENDER"):  # sin token de commit ni modo Render (0.0.0.0): la app es solo lectura y loopback; el login sí queda (LUB_SESION_SECRETO)
         env.pop(k, None)
@@ -40,7 +41,7 @@ def demo():
         os.makedirs(os.path.join(d, "espejo"))
         open(os.path.join(d, "espejo", "bajada.json"), "w").write("{}")
         assert preparar(env) == os.path.join(d, "espejo")
-        assert env == {"LUB_DESTINO": d, "CDSW_APP_PORT": "8123", "PORT": "8123", "LUB_DATOS": os.path.join(d, "espejo"), "LUB_MODO": "cloudera", "LUB_RECARGA_MIN": "5", "LUB_SESION_SECRETO": "s"}, env   # el secreto de sesión sobrevive
+        assert env == {"LUB_DESTINO": d, "CDSW_APP_PORT": "8123", "PORT": "8123", "LUB_DATOS": os.path.join(d, "espejo"), "LUB_MODO": "cloudera", "LUB_COMERCIAL": os.path.join(d, "comercial", "puntos.csv"), "LUB_RECARGA_MIN": "5", "LUB_SESION_SECRETO": "s"}, env   # el secreto de sesión sobrevive
         env2 = {"LUB_DESTINO": d, "LUB_RECARGA_MIN": "1"}
         preparar(env2)
         assert "PORT" not in env2 and env2["LUB_RECARGA_MIN"] == "1"

@@ -1,0 +1,3 @@
+Copia del motor LOOP 4D (LOOP-4D/motor), versión b87decb 2026-12-01.
+No editar acá: cambiar en LOOP-4D y volver a correr tools/vendorizar.py.
+OrbitControls.js y VRButton.js son de three.js (MIT, ver la licencia de three del repo).
