@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carga de relevamientos · Lubricantes YPF</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0047ba">
+<script>
+// Tema antes del primer pintado: sin parpadeo. Sin localStorage (o bloqueado) sigue al sistema.
+(function () {
+  var mq = matchMedia("(prefers-color-scheme: dark)"), el = document.documentElement, pref = "";
+  try { pref = localStorage.getItem("lub_tema") || ""; } catch (e) {}
+  if (pref !== "claro" && pref !== "oscuro") pref = "";
+  function aplicar() { el.setAttribute("data-tema", pref || (mq.matches ? "oscuro" : "claro")); el.setAttribute("data-tema-pref", pref || "sistema"); }
+  aplicar();
+  (mq.addEventListener ? mq.addEventListener("change", aplicar) : mq.addListener(aplicar));
+  window.lubTema = function (nuevo) { pref = nuevo === "sistema" ? "" : nuevo; try { if (pref) localStorage.setItem("lub_tema", pref); else localStorage.removeItem("lub_tema"); } catch (e) {} aplicar(); };
+})();
+</script>
+<style>
+:root { color-scheme: light; --bg: #f3f6fa; --panel: #ffffff; --tx: #1b2430; --mut: #55606d; --borde: #dbe3ec; --borde-ctl: #7d8998; --acento: #0047ba; --mal: #b3261e; --marca: #0047ba; --sombra: 0 1px 2px rgba(16, 40, 80, .06); }
+:root[data-tema="oscuro"] { color-scheme: dark; --bg: #0f141a; --panel: #161b22; --tx: #e6ebf1; --mut: #9eaab7; --borde: #2a3440; --borde-ctl: #5c6878; --acento: #7aa7ff; --mal: #ff7b72; --sombra: none; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--tx); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { background: var(--marca); color: #fff; }
+.cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 clamp(12px, 1.4vw, 24px); }
+h1 { font-size: 18px; margin: 10px 16px 6px 0; display: flex; align-items: center; gap: 10px; }
+.ypf-logo { height: 24px; width: auto; flex: none; }
+.ypf-lub { font-weight: 700; font-size: 18px; line-height: 1; padding-left: 10px; border-left: 1px solid rgba(255,255,255,.55); }
+#tema-btn { background: none; border: 1px solid rgba(255, 255, 255, .5); border-radius: 6px; color: #fff; font: inherit; font-size: 13px; min-height: 36px; min-width: 44px; padding: 0 10px; cursor: pointer; white-space: nowrap; }
+#tema-btn:hover { background: rgba(255, 255, 255, .15); }
+header :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+main { max-width: 760px; margin: 40px auto; padding: 0 16px; }
+form { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; box-shadow: var(--sombra); padding: 20px; display: grid; gap: 14px; }
+h2 { font-size: 18px; margin: 0; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--mut); }
+input { font: inherit; font-size: 16px; min-height: 40px; padding: 0 10px; border: 1px solid var(--borde-ctl); border-radius: 6px; background: var(--bg); color: var(--tx); width: 100%; }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+#enviar { font: inherit; font-size: 15px; font-weight: 600; min-height: 42px; border: 0; border-radius: 6px; background: var(--marca); color: #fff; cursor: pointer; }
+#enviar:disabled { opacity: .6; cursor: wait; }
+:root[data-tema="oscuro"] #enviar { background: var(--acento); color: #0f141a; }
+#error { color: var(--mal); font-weight: 600; min-height: 1.4em; margin: 0; }
+.nota { color: var(--mut); font-size: 13px; margin: 0; }
+@media (max-width: 480px) { main { margin: 20px auto; } #tema-btn span { display: none; } }
+textarea { font: 13px/1.4 ui-monospace, Consolas, monospace; min-height: 280px; padding: 10px; border: 1px solid var(--borde-ctl); border-radius: 6px; background: var(--bg); color: var(--tx); width: 100%; resize: vertical; }
+textarea:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.fila { display: flex; gap: 10px; flex-wrap: wrap; }
+#salir { font: inherit; font-size: 15px; min-height: 42px; padding: 0 16px; border: 1px solid var(--borde-ctl); border-radius: 6px; background: none; color: var(--tx); cursor: pointer; }
+#enviar { padding: 0 24px; }
+#resultado { white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+#resultado.mal { color: var(--mal); font-weight: 600; }
+</style>
+</head>
+<body>
+<header><div class="cab">
+  <h1 aria-label="YPF Lubricantes: YPF vs competencia"><svg class="ypf-logo" viewBox="0 0 74 20" aria-hidden="true" focusable="false" fill="currentColor"><path d="M28.1,2.8c0,0-0.7,0.3-1.8,1.6l-5.8,7.2V16c0,1.1,0.4,1.6,0.4,1.6h-7.2c0,0,0.4-0.6,0.4-1.6v-4.3L8.4,4.6c-1-1.3-1.8-1.7-1.8-1.7h7.2c0,0,0.2,0.7,1,1.9l2.4,3.7h0.1l2.4-3.7c0.8-1.1,1-1.9,1-1.9H28.1z"/><path d="M42.5,2.8h-12c0,0,0.5,0.6,0.5,1.6V16c0,1.1-0.5,1.6-0.5,1.6h7.2c0,0-0.4-0.6-0.4-1.6v-3.6h5.2c3.3,0,5.8-1.7,5.8-4.8S45.9,2.8,42.5,2.8z M39.3,9.8h-2V5.6h2c1.5,0,2.6,0.6,2.6,2S40.8,9.8,39.3,9.8z"/><path d="M66.8,6.3c0,0-0.7-0.4-1.8-0.4h-7.2v3.6h5.8c1.1,0,2-0.2,2-0.2v3.6c0,0-0.8-0.3-2-0.3h-5.7v3.6c0,1.1,0.4,1.6,0.4,1.6h-7.2c0,0,0.4-0.5,0.4-1.6V4.4c0-1.1-0.5-1.6-0.5-1.6h15.7V6.3L66.8,6.3z"/></svg><span class="ypf-lub" aria-hidden="true">Lubricantes</span></h1>
+  <button type="button" id="tema-btn"></button>
+</div></header>
+<main>
+  <form id="carga-form" method="post" action="/api/cargar">
+    <h2>Carga de relevamientos</h2>
+    <p class="nota">Pegá el CSV que devolvió la Task y apretá Enviar.</p>
+    <textarea id="csv" name="csv" aria-label="CSV a cargar" spellcheck="false" autofocus></textarea>
+    <div class="fila"><button type="submit" id="enviar">Enviar</button><button type="button" id="salir">Salir</button></div>
+    <div id="resultado" role="status" aria-live="polite"></div>
+  </form>
+</main>
+<script>
+(function () {
+  const btn = document.getElementById("tema-btn"), ORDEN = ["sistema", "claro", "oscuro"], ICONO = { sistema: "◐", claro: "☀", oscuro: "☾" }, TXT = { sistema: "Sistema", claro: "Claro", oscuro: "Oscuro" };
+  const pref = () => document.documentElement.getAttribute("data-tema-pref") || "sistema";
+  const pintar = () => { btn.innerHTML = `<b aria-hidden="true">${ICONO[pref()]}</b> <span>${TXT[pref()]}</span>`; btn.setAttribute("aria-label", `Tema: ${TXT[pref()].toLowerCase()}. Tocar para cambiar`); btn.title = `Tema: ${TXT[pref()]}`; };
+  btn.addEventListener("click", () => { window.lubTema(ORDEN[(ORDEN.indexOf(pref()) + 1) % 3]); pintar(); });
+  pintar();
+  const f = document.getElementById("carga-form"), res = document.getElementById("resultado"), ok = document.getElementById("enviar");
+  const decir = (txt, mal, html) => { res.className = mal ? "mal" : ""; res.textContent = txt; if (html) res.appendChild(html); };
+  document.getElementById("salir").addEventListener("click", async () => {
+    try { await fetch("/logout", { method: "POST", credentials: "same-origin" }); } catch (x) {}
+    location.href = "/";
+  });
+  f.addEventListener("submit", async e => {
+    e.preventDefault();
+    const body = f.csv.value;
+    if (!body.trim()) { decir("No hay nada para enviar: pegá el CSV en el recuadro.", true); f.csv.focus(); return; }
+    ok.disabled = true; decir("Enviando…", false);
+    try {
+      const r = await fetch("/api/cargar", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "text/csv" }, body });
+      if (r.status === 401) { const a = document.createElement("a"); a.href = "/"; a.textContent = "Iniciar sesión"; decir("La sesión venció: volvé a iniciar sesión. ", true, a); ok.disabled = false; return; }
+      const j = await r.json().catch(() => ({}));
+      const errs = (j.errores || []).map(x => `  Fila ${x.fila}${x.titulo ? " (" + x.titulo + ")" : ""}: ${x.error}`);
+      let t;
+      if (r.ok && j.ok !== undefined) {
+        const com = Array.isArray(j.commit) ? (j.commit.length ? j.commit.map(c => (c && (c.sha || c.commit)) || c).join(", ") : "solo local") : (j.commit || "solo local");
+        t = `Carga OK: ${j.ok} filas guardadas (${j.verificadas} verificadas, ${j.no_verificadas} sin verificar), ${(j.duplicadas || []).length} duplicadas reemplazadas, commit ${com}`;
+      } else t = `Error ${r.status}: ${j.error || "sin detalle"}`;
+      if (errs.length) t += "\nFilas con error (" + errs.length + "):\n" + errs.join("\n");
+      decir(t, !(r.ok && j.ok !== undefined));
+    } catch (x) { decir("Error de red: no se pudo conectar con el servidor.", true); }
+    ok.disabled = false;
+  });
+})();
+</script>
+</body>
+</html>
