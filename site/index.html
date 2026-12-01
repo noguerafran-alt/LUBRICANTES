@@ -655,6 +655,22 @@ body:has(#dl[open]), body:has(#ix-dl[open]), body:has(#pv-dl[open]) { overflow: 
 @media (max-width: 899px) { #hero-btn { position: absolute; top: 8px; right: 120px; } header h1 { padding-right: 164px; } }
 
 /* ---------- Mapa y Cobertura ---------- */
+.co-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .co-cuerpo { grid-template-columns: minmax(0, 1fr); } }
+.co-3d { height: 70vh; min-height: 380px; background: #02060c; border: 1px solid var(--borde); border-radius: 8px; overflow: hidden; }
+.co-3d:fullscreen { height: 100vh; border: 0; border-radius: 0; }
+.co-tipos { display: flex; flex-wrap: wrap; gap: 4px 14px; border: 0; margin: 0; padding: 0; font-size: 14px; }
+.co-tipos legend { font-size: 12px; font-weight: 500; color: var(--mut); padding: 0; }
+.co-tipos label { flex-direction: row; align-items: center; gap: 6px; font-size: 14px; color: var(--tx); height: var(--ctl-h); }
+.co-pt { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+#co-per-l input { width: 200px; }
+#co-per-l output { font-weight: 600; color: var(--tx); }
+#co-holo[aria-pressed="true"] { background: var(--acento); color: var(--panel); }
+.filtros button { height: var(--ctl-h); }
+.co-tabla { margin-top: 12px; }
+.co-tabla button { font-size: 13px; padding: 2px 8px; }
+.co-ficha dt { color: var(--mut); font-size: 12px; margin-top: 6px; }
+.co-ficha dd { margin: 0; overflow-wrap: anywhere; }
 .mp-cuerpo { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 760px) { .mp-cuerpo { grid-template-columns: minmax(0, 1fr); } }
 .mp-mapa { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 8px; box-shadow: var(--sombra); }
@@ -683,6 +699,7 @@ body:has(#dl[open]), body:has(#ix-dl[open]), body:has(#pv-dl[open]) { overflow: 
     <button role="tab" data-tab="visualizador">Visualizador</button>
     <button role="tab" data-tab="mercado">Mercado</button>
     <button role="tab" data-tab="mapa">Mapa</button>
+    <button role="tab" data-tab="comercial">Mapa comercial</button>
     <button role="tab" data-tab="cobertura">Cobertura</button>
     <button role="tab" data-tab="comparador">Comparador</button>
     <button role="tab" data-tab="evolucion">Evolución</button>
@@ -798,6 +815,29 @@ body:has(#dl[open]), body:has(#ix-dl[open]), body:has(#pv-dl[open]) { overflow: 
     <div id="mp-tabla"></div>
   </section>
 
+  <section id="comercial" hidden>
+    <div class="vt-cab"><div>
+      <h2 class="vt-titulo">Mapa comercial</h2>
+      <p class="nota" id="co-fecha"></p>
+    </div></div>
+    <div id="co-msg" class="explica" role="status"></div>
+    <div id="co-app" hidden>
+      <div class="filtros">
+        <label>Altura = <select id="co-met"></select></label>
+        <fieldset class="co-tipos" id="co-tipos"><legend>Mostrar</legend></fieldset>
+        <label id="co-per-l" hidden>Período: <output id="co-per-v"></output><input type="range" id="co-per" min="0" max="0" step="1"></label>
+        <button type="button" id="co-holo" aria-pressed="false">Holograma</button>
+        <button type="button" id="co-full">Pantalla completa</button>
+      </div>
+      <details id="co-avisos" class="nota" hidden><summary id="co-avisos-t"></summary><ul id="co-avisos-l"></ul></details>
+      <div class="co-cuerpo">
+        <div class="co-3d" id="co-3d"></div>
+        <div class="mp-panel" id="co-panel" aria-live="polite"><p class="nota">Tocá una torre para ver su ficha.</p></div>
+      </div>
+      <details class="co-tabla"><summary>Ver los puntos como tabla</summary><div id="co-tabla"></div></details>
+    </div>
+  </section>
+
   <section id="cobertura" hidden>
     <div class="vt-cab"><div>
       <h2 class="vt-titulo">Cobertura de productos YPF</h2>
@@ -891,7 +931,7 @@ obs = pd.read_csv("<span class="origen"></span>/api/bi/precios?desde=2026-11-01"
 </dialog>
 <div id="pz" class="pz" role="dialog" aria-modal="true" aria-label="Modo presentación" hidden></div>
 
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./indice3d.js":"./indice3d.js?v=__V__","./mapa3d.js":"./mapa3d.js?v=__V__","./presentacion.js":"./presentacion.js?v=__V__"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./indice3d.js":"./indice3d.js?v=__V__","./mapa3d.js":"./mapa3d.js?v=__V__","./loop4d/loop4d.js":"./loop4d/loop4d.js?v=__V__","./presentacion.js":"./presentacion.js?v=__V__"}}</script>
 <script src="/vendor/ar-provincias.js?v=1"></script>
 <script>
 // Quién es: lo inyecta el server (`__SESION__` = {usuario, rol}). Solo decide qué se muestra; la autorización es del server (403 en la API).
@@ -3717,9 +3757,67 @@ $("#pr-desde").onchange = $("#pr-hasta").onchange = () => {
   if (!$("#producto").hidden) abrirProducto(PR.pid);
 };
 
+// ---------- Mapa comercial (motor LOOP 4D, site/loop4d/, on-demand) ----------
+// Los puntos de la app YPF son internos: /api/comercial solo trae datos dentro de Cloudera; fuera, la pestaña lo dice y no dibuja nada.
+const CO = { tok: 0, u: null, d: null, per: "", holo: false };
+const CO_TIPOS = { estacion: ["Estaciones", "#2f7bff"], aeroplanta: ["Aeroplantas", "#22d3ee"], otro: ["Otros", "#9aa5b1"] };
+const coNum = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
+function coCerrar() { CO.tok++; CO.u?.cerrar(); CO.u = null; $("#co-3d").replaceChildren(); }
+const coPuntos = () => CO.d.puntos.filter(p => !CO.d.periodos.length || p.periodo === CO.per);
+function coFicha(p) {
+  const f = (k, v) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`;
+  $("#co-panel").innerHTML = p ? `<h3>${esc(p.nombre)}</h3><dl class="co-ficha">${f("Tipo", CO_TIPOS[p.tipo][0])}${p.provincia ? f("Provincia", p.provincia) : ""}${p.periodo ? f("Período", p.periodo) : ""}
+    ${Object.entries(p.metricas).map(([k, v]) => f(k, coNum.format(v))).join("")}${Object.entries(p.datos).map(([k, v]) => f(k, v)).join("")}</dl>`
+    : '<p class="nota">Tocá una torre para ver su ficha.</p>';
+}
+function coDibujar() {
+  const m = $("#co-met").value, ps = coPuntos(), marcados = [...document.querySelectorAll("#co-tipos input")].filter(i => i.checked).map(i => i.value);
+  document.querySelectorAll("#co-tipos label").forEach(l => { const t = l.dataset.tipo; l.querySelector("span.n").textContent = `${CO_TIPOS[t][0]} (${ps.filter(p => p.tipo === t).length})`; });
+  const capas = Object.entries(CO_TIPOS).filter(([t]) => marcados.includes(t)).map(([t, [nombre, color]]) => ({ id: t, nombre, color, tipo: "torre",
+    items: ps.filter(p => p.tipo === t).map(p => ({ lat: p.lat, lon: p.lon, titulo: p.nombre, datos: p.metricas, valor: m ? p.metricas[m] : undefined, _p: p })) }));  // sin valor = disco chato, nunca una altura inventada
+  CO.u.actualizar(capas);
+  const vis = ps.filter(p => marcados.includes(p.tipo));
+  $("#co-tabla").innerHTML = `<div class="tabla"><table><tr><th>Nombre</th><th>Tipo</th><th>Provincia</th>${m ? `<th class="n">${esc(m)}</th>` : ""}<th></th></tr>${vis.slice(0, 300).map(p =>
+    `<tr><td>${esc(p.nombre)}</td><td>${esc(CO_TIPOS[p.tipo][0])}</td><td>${esc(p.provincia)}</td>${m ? `<td class="n">${p.metricas[m] == null ? "sin dato" : coNum.format(p.metricas[m])}</td>` : ""}<td><button type="button" data-i="${esc(p.id)}|${p.tipo}">Ver ficha</button></td></tr>`).join("")}</table></div>` +
+    (vis.length > 300 ? '<p class="nota">Se listan los primeros 300 puntos.</p>' : "");
+  coFicha(null);
+}
+async function abrirComercial() {
+  coCerrar(); const tok = CO.tok, msg = $("#co-msg"), app = $("#co-app");
+  app.hidden = true; msg.hidden = false; msg.textContent = "Cargando…";
+  let d;
+  try { d = await api("comercial"); } catch (e) { if (tok === CO.tok) msg.textContent = "No se pudo leer: " + e.message; return; }
+  if (tok !== CO.tok) return;
+  if (!d.disponible) { msg.textContent = d.motivo + "."; return; }
+  let mod;
+  try { mod = await import("./loop4d/loop4d.js"); } catch (e) { if (tok === CO.tok) msg.textContent = "No se pudo cargar el motor 3D (" + e.message + ")."; return; }
+  if (tok !== CO.tok) return;
+  CO.d = d; msg.hidden = true; app.hidden = false;   // visible antes de montar: el motor mide el contenedor
+  try { CO.u = mod.montar($("#co-3d"), { contornos: mod.contornosDeARGEO(window.AR_GEO), capas: [], onElegir: it => coFicha(it?._p || null) }); }
+  catch (e) { app.hidden = true; msg.hidden = false; msg.textContent = /WebGL/i.test(e.message) ? "Este navegador no tiene WebGL, así que no puede dibujar el mapa 3D." : "No se pudo dibujar el mapa 3D (" + e.message + ")."; return; }
+  $("#co-fecha").textContent = d.archivo_mtime ? "Archivo actualizado el " + fechaAR(d.archivo_mtime.slice(0, 10)) + "." : "";
+  $("#co-met").innerHTML = '<option value="">Sin métrica (altura fija)</option>' + d.metricas.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
+  if (d.metricas.length) $("#co-met").value = d.metricas[0];
+  $("#co-tipos").innerHTML = "<legend>Mostrar</legend>" + Object.entries(CO_TIPOS).filter(([t]) => d.puntos.some(p => p.tipo === t)).map(([t, [, c]]) =>
+    `<label data-tipo="${t}"><input type="checkbox" value="${t}" checked><i class="co-pt" style="background:${c}" aria-hidden="true"></i><span class="n"></span></label>`).join("");
+  $("#co-per-l").hidden = !d.periodos.length;
+  if (d.periodos.length) { const r = $("#co-per"); r.max = d.periodos.length - 1; r.value = d.periodos.length - 1; CO.per = d.periodos.at(-1); $("#co-per-v").textContent = CO.per; }
+  $("#co-avisos").hidden = !d.avisos?.length;
+  $("#co-avisos-t").textContent = `Avisos del archivo (${d.avisos?.length || 0})`;
+  $("#co-avisos-l").innerHTML = (d.avisos || []).map(a => `<li>${esc(a)}</li>`).join("");
+  CO.holo = false; $("#co-holo").setAttribute("aria-pressed", "false");
+  coDibujar(); CO.u.volarA(coPuntos().map(p => ({ lat: p.lat, lon: p.lon })));
+}
+$("#co-met").onchange = () => CO.u && coDibujar();
+$("#co-tipos").onchange = () => CO.u && coDibujar();
+$("#co-per").oninput = () => { CO.per = CO.d.periodos[$("#co-per").value]; $("#co-per-v").textContent = CO.per; if (CO.u) coDibujar(); };
+$("#co-holo").onclick = () => { if (!CO.u) return; CO.holo = !CO.holo; CO.u.modo(CO.holo ? "holo" : "mapa"); $("#co-holo").setAttribute("aria-pressed", String(CO.holo)); };
+$("#co-full").onclick = () => { const h = $("#co-3d"); if (document.fullscreenElement) document.exitFullscreen(); else h.requestFullscreen?.().catch(() => {}); };
+$("#co-tabla").onclick = e => { const b = e.target.closest("button[data-i]"); if (!b) return; const [id, t] = b.dataset.i.split("|"); coFicha(coPuntos().find(p => p.id === id && p.tipo === t) || null); };
+
 // ---------- pestañas ----------
 // el Visualizador se carga solo (su propia ruta): no depende de que lleguen los demás datos
-const vistas = { visualizador: () => { if (VT.pista) vtIr(VT.pos, false); }, producto: () => {}, mercado: abrirMercado, mapa: initMapa, cobertura: abrirCobertura, comparador: () => {}, evolucion, indice: ixModo, fuentes: () => {}, cargar: mesCargado };
+const vistas = { visualizador: () => { if (VT.pista) vtIr(VT.pos, false); }, producto: () => {}, mercado: abrirMercado, mapa: initMapa, comercial: abrirComercial, cobertura: abrirCobertura, comparador: () => {}, evolucion, indice: ixModo, fuentes: () => {}, cargar: mesCargado };
 // el hash es #<pestaña> o #producto/<producto_id>; #vitrina (el nombre viejo) sigue valiendo como alias de #visualizador
 function ir(hash) {
   let tab = hash === "vitrina" ? "visualizador" : hash.split("/")[0], pid = "";
@@ -3730,12 +3828,13 @@ function ir(hash) {
   document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== tab);   // solo las pestañas: una sección anidada no se esconde
   notaPais(tab); ubicarBarra(tab);
   if (tab !== "mapa") mp3dCerrar();
+  if (tab !== "comercial") coCerrar();
   if (tab !== "indice") ix3dCerrar();   // libera la GPU al salir de la vista
   for (const id of ["#banner", "#pais-barra", "#pais-nota"]) $(id).style.display = tab === "mercado" ? "none" : "";  // Mercado es solo SE/INDEC: ni avisos de precios ni país/USD
   const h = tab === "producto" ? hash : tab;
   if (location.hash !== "#" + h) history.replaceState(null, "", "#" + h);
   if (tab === "producto") abrirProducto(pid);
-  else if (tab === "visualizador" || tab === "mercado") vistas[tab]();  // tienen su propia ruta: no esperan al resto
+  else if (tab === "visualizador" || tab === "mercado" || tab === "comercial") vistas[tab]();  // tienen su propia ruta: no esperan al resto
   else if (D.productos) vistas[tab]();
   vtAuto();
 }
