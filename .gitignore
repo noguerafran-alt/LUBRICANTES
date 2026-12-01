@@ -13,3 +13,4 @@ cron.log
 pull.log
 logs/
 .correo_local
+.carga_local

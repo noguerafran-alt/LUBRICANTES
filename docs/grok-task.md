@@ -35,11 +35,15 @@ No deducir la provincia del domicilio de la empresa. Una provincia que no existe
 3. **Enviar**. (Hay que haber entrado con el usuario ADMIN: la pestaña Cargar solo existe para ese rol; ya no hay clave de carga.)
 4. Mirá el resultado. Muestra una fila por línea: guardada (✓ verificado o no verificado) o rechazada con el motivo.
 
-Un POST automático necesita la cookie de sesión de ADMIN (`POST /login` con `usuario` y `contrasena`, y reenviar la cookie `lub_sesion`); sin sesión da 401 y con otro rol 403. Cuerpo = el CSV, `Content-Type: text/csv` (o `text/plain`; también sirve un formulario con el campo `csv`).
+Un POST automático necesita la cookie de sesión de ADMIN o del usuario de carga (rol `carga`, ver abajo) (`POST /login` con `usuario` y `contrasena`, y reenviar la cookie `lub_sesion`); sin sesión da 401 y con otro rol 403. Cuerpo = el CSV, `Content-Type: text/csv` (o `text/plain`; también sirve un formulario con el campo `csv`).
+
+## Carga automática (script o n8n)
+
+`python tools/cargar_grok.py <archivo.csv | -> [--url URL]` hace el login, manda el CSV a `POST /api/cargar`, imprime la respuesta y sale con código distinto de 0 si no fue ok (URL por defecto: https://lubricantes-ypf.onrender.com). Usa el usuario **GROK**, de rol `carga`: solo puede cargar; en cualquier otra ruta, incluido el visor, da 403. Credenciales en las variables `LUB_CARGA_USUARIO` y `LUB_CARGA_CONTRASENA`, o en el archivo `.carga_local` de la raíz del repo (JSON `{"usuario","contrasena","url"?}`, ignorado por git); nunca por argumento. Un login con 429 = demasiados fallos desde esa IP, esperar 15 min.
 
 ## Quién puede cargar
 
-Solo una sesión ADMIN (ver «Acceso con usuario y contraseña» en `CLAUDE.md`). Para guardar en el repo hace falta `GH_CARGA_TOKEN` en Render (fine-grained PAT, solo el repo LUBRICANTES, permiso Contents: read and write) y, opcional, `GH_REPO` (por defecto `noguerafran-alt/LUBRICANTES`). Sin `GH_CARGA_TOKEN` la carga queda solo en el disco del server (efímero en Render) y la respuesta dice "solo local".
+Una sesión ADMIN o de rol `carga` (ver «Acceso con usuario y contraseña» en `CLAUDE.md`). Para guardar en el repo hace falta `GH_CARGA_TOKEN` en Render (fine-grained PAT, solo el repo LUBRICANTES, permiso Contents: read and write) y, opcional, `GH_REPO` (por defecto `noguerafran-alt/LUBRICANTES`). Sin `GH_CARGA_TOKEN` la carga queda solo en el disco del server (efímero en Render) y la respuesta dice "solo local".
 
 ## Qué valida el server
 

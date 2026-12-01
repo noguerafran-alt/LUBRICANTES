@@ -2259,7 +2259,9 @@ def calcular(d, hoy=None):
 
 
 # ---------- usuarios y sesión (decisión del usuario, 2026-11-30): login con usuario y contraseña, sin clave suelta ----------
-ROLES = ("admin", "usuario")
+ROLES = ("admin", "usuario", "carga")
+# Rol `carga`: lista blanca implícita = GET /api/yo, POST /login, /logout y /api/cargar. Todo otro GET con sesión (`/` y /api/* salvo yo) da 403 en do_GET; una ruta nueva queda cerrada.
+MSJ_CARGA = {"error": "este usuario solo puede cargar por POST /api/cargar"}
 SOLO_ADMIN = ("fuentes", "cobertura", "grok", "grok_sitios", "sin_match")  # /api/* que un `usuario` no puede leer (y POST /api/cargar)
 COOKIE, SESION_SEG, PBKDF2_ITER = "lub_sesion", 12 * 3600, 600_000
 FALLOS_MAX, FALLOS_SEG = 5, 15 * 60
@@ -2362,10 +2364,10 @@ FRENO = Freno()
 
 
 def usuario_cli(argv):
-    """python server.py usuario <NOMBRE> <admin|usuario>: pide la contraseña (dos veces, sin eco) y crea o actualiza la fila de seed/usuarios.csv."""
+    """python server.py usuario <NOMBRE> <admin|usuario|carga>: pide la contraseña (dos veces, sin eco) y crea o actualiza la fila de seed/usuarios.csv."""
     import getpass
     if len(argv) != 3 or argv[2] not in ROLES or not RX_USUARIO.fullmatch(argv[1].upper()):
-        sys.exit("uso: python server.py usuario <NOMBRE (letras, números y _)> <admin|usuario>")
+        sys.exit("uso: python server.py usuario <NOMBRE (letras, números y _)> <admin|usuario|carga>")
     clave = getpass.getpass("Contraseña: ")
     if not clave or clave != getpass.getpass("Repetir la contraseña: "):
         sys.exit("vacía o no coinciden: no se cambió nada")
@@ -2728,6 +2730,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.enviar(200, b"User-agent: *\nDisallow: /\n", "text/plain; charset=utf-8")
         if u.path in ("/", "/index.html"):  # solo se sirve este archivo: no hay path traversal posible
             s = self.sesion()  # sin sesión, la pantalla de login (el visor no sale del server)
+            if s and s[1] == "carga":
+                return self.json(403, MSJ_CARGA)
             return self.enviar(200, pagina(INDEX, SITE, s) if s else (SITE / "login.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/ml-callback":  # Redirect URI de la app de ML: solo muestra la dirección para pegarla en `ml.py autorizar`
             return self.enviar(200, (SITE / "ml-callback.html").read_bytes(), "text/html; charset=utf-8", [("Cache-Control", "no-store")])
@@ -2759,6 +2763,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(401, {"error": "hace falta iniciar sesión"})
             if nombre == "yo":
                 return self.json(200, {"usuario": s[0], "rol": s[1]})
+            if s[1] == "carga":
+                return self.json(403, MSJ_CARGA)
             if nombre in SOLO_ADMIN and s[1] != "admin":
                 return self.json(403, {"error": "solo para el rol admin"})
         if modo_cloudera() and nombre in ("grok", "grok_sitios"):  # sin carga de relevamientos en el visor de Cloudera
@@ -3065,8 +3071,8 @@ class Handler(BaseHTTPRequestHandler):
         s = self.sesion()
         if not s:
             return self.json(401, {"error": "hace falta iniciar sesión"})
-        if s[1] != "admin":
-            return self.json(403, {"error": "solo para el rol admin"})
+        if s[1] not in ("admin", "carga"):
+            return self.json(403, {"error": "solo para los roles admin y carga"})
         n = int(self.headers.get("Content-Length") or 0)
         if n > MAX_BYTES:
             return self.json(413, {"error": "carga demasiado grande"})
@@ -3558,7 +3564,7 @@ def demo():
         n = guardar_usuario(td, "ADMIN", "admin", h1)
         n = guardar_usuario(td, "Rtic", "admin", h1)   # actualiza, no duplica
         assert n == 2 and leer_usuarios(td) == {"ADMIN": ("admin", h1), "RTIC": ("admin", h1)} and leer_usuarios(td + "/nada") == {}
-    assert set(leer_usuarios(RAIZ)) >= {"ADMIN", "RTIC", "COMERCIAL"} and {r for r, _ in leer_usuarios(RAIZ).values()} == {"admin", "usuario"}
+    assert set(leer_usuarios(RAIZ)) >= {"ADMIN", "RTIC", "COMERCIAL"} and {r for r, _ in leer_usuarios(RAIZ).values()} <= set(ROLES)
     assert autenticar(leer_usuarios(RAIZ), "admin", "ADMIN") == ("ADMIN", "admin") and autenticar(leer_usuarios(RAIZ), "rtic", "RTIC") == ("RTIC", "usuario")
     assert autenticar(leer_usuarios(RAIZ), "COMERCIAL", "COMERCIAL") == ("COMERCIAL", "usuario") and autenticar(leer_usuarios(RAIZ), "ADMIN", "RTIC") is None
     filas_u = list(csv.DictReader(open(RAIZ / "seed" / "usuarios.csv", encoding="utf-8")))
@@ -3728,7 +3734,7 @@ def demo():
 
     Handler.datos, Handler.calc = d, c
     Handler.secreto = sec
-    Handler.usuarios = {n: (r, hash_clave(n, 1000)) for n, r in (("ADMIN", "admin"), ("RTIC", "usuario"), ("COMERCIAL", "usuario"))}   # misma contraseña que el usuario, como el seed
+    Handler.usuarios = {n: (r, hash_clave(n, 1000)) for n, r in (("ADMIN", "admin"), ("RTIC", "usuario"), ("COMERCIAL", "usuario"), ("GROK", "carga"))}   # misma contraseña que el usuario, como el seed
 
     def COOK(n):
         return {"Cookie": f"{COOKIE}={firmar_sesion(n, Handler.usuarios[n][0], sec)}"}
@@ -3782,6 +3788,10 @@ def demo():
         vistos.append(get(ruta, ad)[1])
     assert get("/api/fuentes", ad)[0] == 200 and get("/api/cobertura", ad)[0] == 200 and get("/api/sin_match", ad)[0] == 200 and get("/api/grok_sitios", ad)[0] == 200
     assert pedir("/api/cargar", b"x", None, "text/csv")[0] == 401 and pedir("/api/cargar", b"x", ru, "text/csv")[0] == 403 and pedir("/api/cargar", b"x", co, "text/csv")[0] == 403
+    gr = COOK("GROK")   # rol carga: solo yo, login, logout y cargar; el resto, 403
+    assert pedir("/api/cargar", b"", gr, "text/csv")[0] not in (401, 403) and json.loads(get("/api/yo", gr)[1]) == {"usuario": "GROK", "rol": "carga"}
+    assert all(get(r, gr)[0] == 403 for r in ("/", "/api/vitrina", "/api/fuentes", "/api/productos", "/api/obs?mes=2026-11&formato=csv"))
+    assert get("/api/bi/precios", gr)[0] == 200 and login("GROK", "GROK")[0] == 200 and pedir("/logout", b"", gr)[0] == 200
     assert pedir("/api/otra", b"x", ad)[0] == 404 and pedir("/api/bi/precios", b"x", ad)[0] == 404   # POST solo para /login, /logout y /api/cargar
     st, hd, cu = login("rtic", "RTIC")
     assert st == 200 and json.loads(cu) == {"usuario": "RTIC", "rol": "usuario"}
@@ -4421,7 +4431,7 @@ def main():
         return usuario_cli(sys.argv[1:])
     Handler.usuarios = leer_usuarios(RAIZ)  # del código (RAIZ), no de LUB_DATOS: la Application de CML los trae en el zip del repo
     if not Handler.usuarios:
-        print("AVISO: no hay seed/usuarios.csv (o está vacío): nadie puede iniciar sesión. Crear usuarios: python server.py usuario <NOMBRE> <admin|usuario>", flush=True)
+        print("AVISO: no hay seed/usuarios.csv (o está vacío): nadie puede iniciar sesión. Crear usuarios: python server.py usuario <NOMBRE> <admin|usuario|carga>", flush=True)
     secreto = os.environ.get("LUB_SESION_SECRETO", "")
     if not secreto:
         print("AVISO: sin LUB_SESION_SECRETO las sesiones se firman con un secreto aleatorio de este proceso: al reiniciar hay que volver a entrar.", flush=True)

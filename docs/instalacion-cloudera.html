@@ -236,7 +236,7 @@ curl -s -m 20 https://lubricantes.fln-data-analysis.com/salud; echo</pre></div>
       <tr><td>Datos nuevos <b>con salida</b></td><td>Nada: el Job baja e importa solo cada día; la página los toma sola en menos de 5 minutos.</td></tr>
       <tr><td>Datos nuevos <b>sin salida</b></td><td>Bajás <code>bajada.zip</code> en tu PC (paso 1), lo subís a <code>lubricantes/entrada_bajada/</code> y corrés el Job (Run).</td></tr>
       <tr><td>Código nuevo (cambios en la página)</td><td>Bajás otro <code>LUBRICANTES-main.zip</code>, lo subís y repetís los comandos del paso 2 (pisa el código, no toca <code>lubricantes/</code>). Después, en la Application: <b>Restart</b>.</td></tr>
-      <tr><td>Cambiar contraseñas</td><td>Se cambian en el repo, no en CML: <code>python server.py usuario &lt;NOMBRE&gt; &lt;admin|usuario&gt;</code> en la PC, commit, y llegan con el próximo código. Hoy son iguales al usuario: cambiarlas antes de compartir la página.</td></tr>
+      <tr><td>Cambiar contraseñas</td><td>Se cambian en el repo, no en CML: <code>python server.py usuario &lt;NOMBRE&gt; &lt;admin|usuario|carga&gt;</code> en la PC, commit, y llegan con el próximo código. Hoy son iguales al usuario: cambiarlas antes de compartir la página.</td></tr>
     </tbody>
   </table></div>
   <div class="aviso"><p><b>No borres la carpeta <code>lubricantes/</code></b> al actualizar el código: ahí viven los datos importados (<code>espejo/</code>) y el historial (<code>procesados/</code>).</p></div>

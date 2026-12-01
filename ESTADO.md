@@ -1,5 +1,12 @@
 # ESTADO
 
+## Usuario de carga para Grok (2026-12-01, rama lub-carga)
+- Pedido del usuario: un usuario que solo cargue, para que un script o n8n suba el CSV de la Task de Grok sin ADMIN. Sin auth nueva (ni token ni X-API-Key ni Basic): se reusa el login con cookie.
+- `server.py`: `ROLES` suma `carga`. `carga` puede `POST /login`, `/logout`, `GET /api/yo` y `POST /api/cargar` (ahora admin o carga); todo otro GET con sesión (`/` y `/api/*`) da 403 con «este usuario solo puede cargar por POST /api/cargar»; lo abierto sin sesión no cambia. `python server.py usuario <NOMBRE> <admin|usuario|carga>`. Asserts en `demo()` (carga: cargar permitido, `/`, `/api/vitrina`, `/api/fuentes` 403; usuario sigue 403 en cargar). `test` OK.
+- `tools/cargar_grok.py` (nuevo, stdlib, `test` OK contra un server falso en loopback): login + POST /api/cargar; credenciales de env o `.carga_local` (en `.gitignore`); HTTPS salvo loopback; 429 = «demasiados fallos»; nunca imprime contraseña ni cookie.
+- NO se agregó GROK a `seed/usuarios.csv`: la contraseña la genera el orquestador fuera del repo. Docs: CLAUDE.md, docs/grok-task.md, docs/instalacion-cloudera.html (solo el comando de usuarios).
+- NO verificado: carga real contra Render con el usuario GROK; el POST con carga real al commit de GitHub.
+
 ## Guía de instalación en Cloudera y Jobs con Runtime PBJ (2026-11-30, rama fix/cml-job-arguments)
 - `docs/instalacion-cloudera.html` (nueva): paso a paso para montar la Application en CML (código por Download ZIP descomprimido con `python3 -m zipfile`, primera bajada a mano, prueba de salida a internet, Job `tools/cml_paquete.py bajada [--url]`, Application `tools/cml_app.py` con `LUB_SESION_SECRETO`, prueba de roles, día a día y tabla de problemas). Revisada por dos verificadores (contra el código y contra docs.cloudera.com): Python 3.9 o más (`Path.is_relative_to` y `dict | dict` en server.py), editor Workbench, nombres reales de los campos de CML.
 - `tools/cml_paquete.py`: `argumentos()` toma `JOB_ARGUMENTS` si no llegan argumentos por línea de comandos (en un Runtime PBJ, CML solo los pasa por esa variable). Asserts en `demo()`. `test` OK.
