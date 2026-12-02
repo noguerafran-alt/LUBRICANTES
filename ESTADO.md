@@ -1,5 +1,13 @@
 # ESTADO
 
+## Mapa comercial: motor LOOP 4D nuevo (2026-12-02, rama loop4d-motor-nuevo)
+- Pedido: "ponele la copia nueva a lubris". `site/loop4d/` re-vendorizado desde LOOP-4D 45110a8 (antes b87decb): suma `teselas.js`,
+  `modelos.js`, `aviones.js`, `etiquetas.js` y `logo-ypf.svg`, que el motor nuevo importa estáticamente. Todas sus opciones nuevas
+  (relieve, modelos, ciudad, etiquetas) vienen apagadas y la pestaña sigue llamando `montar` con contornos/capas/onElegir: sin red nueva.
+  `ciudad.js` y `google3d.js` no se copian (import dinámico, solo con su opción).
+- Verificado: `node --check` de los 7 `.js`, `server.py test`, `comercial.py test`, `tools/cml_app.py test`; en el navegador la pestaña sin
+  `LUB_COMERCIAL` muestra el aviso, y con la plantilla ficticia dibuja torres, holograma, slider, métrica y ficha por click; sin pedidos externos.
+
 ## Mapa comercial: pestaña 3D con el motor LOOP 4D (2026-12-01, rama lub-mapa-comercial)
 - Pedido del usuario: un modelo 3D de Argentina reutilizable para los datos de la app YPF (estaciones y aeroplantas + métricas) que entran por Cloudera; a Copilot solo le toca cambiar la tabla.
 - `site/loop4d/` (copia del motor, la puso el orquestador; no se edita): importmap con `?v=`, `import()` dinámico al abrir la pestaña, `server.pagina` suma `loop4d/*.js` al hash. Anda con el three 0.170 vendorizado (OrbitControls/VRButton de r186 incluidos): sin parches.
