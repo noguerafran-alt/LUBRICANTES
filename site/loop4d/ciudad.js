@@ -33,6 +33,9 @@ const LUGARES = {
   suburb: [300, 11, 'italic 600', '#dbe5ef', 12], quarter: [320, 10.5, 'italic', '#d2ddea', 13], neighbourhood: [340, 10.5, 'italic', '#d2ddea', 13],
 };   // chicos y algo transparentes (OPAC_ROT): el fondo no compite con los datos
 const OPAC_ROT = 0.78;
+// paleta oscura (opción oscuro del motor): calles en grises sobre negro, las principales más claras; edificios grafito
+const OSCURO = { motorway: '#9aa0a8', trunk: '#8c929a', primary: '#767c85', secondary: '#5d636b', tertiary: '#4a4f56', minor: '#383c42',
+  busway: '#383c42', service: '#2b2e33', track: '#2b2e33' };
 
 // ---------------- decodificador MVT (Mapbox Vector Tile 2.x sobre protobuf) ----------------
 const td = new TextDecoder();
@@ -142,7 +145,7 @@ function rotuloCanvas(txt, px, peso, color) {
 
 export const vivas = new Set();   // instancias (el banco de prueba lee estado() sin tocar loop4d.js)
 
-export function crearCiudad(padre, camara, { alturaEn = () => 0, alto = null, onError = () => {}, url = TILEJSON } = {}) {
+export function crearCiudad(padre, camara, { alturaEn = () => 0, alto = null, onError = () => {}, url = TILEJSON, oscuro = false } = {}) {
   const grupo = new THREE.Group(); grupo.name = 'ciudad'; padre.add(grupo);
   const matCalle = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const matEdif = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -211,7 +214,7 @@ export function crearCiudad(padre, camara, { alturaEn = () => 0, alto = null, on
       for (const f of rasgos) {
         const [ancho, color, orden] = CLASES[f.props.class], w = ancho * px / 2;
         const alza = px * (0.12 + 0.03 * orden) + 2 * M + (f.props.brunnel === 'bridge' ? 6 * M : 0);   // principales arriba; 2 m: lo que la grilla no ve
-        c.set(color);
+        c.set(oscuro ? OSCURO[f.props.class] : color);
         for (const l of f.geom) {
           const uv = [];
           for (let i = 0; i < l.length; i += 2) {
@@ -257,9 +260,10 @@ export function crearCiudad(padre, camara, { alturaEn = () => 0, alto = null, on
       }
       lista.sort((a, b) => b.h - a.h);
       const pos = [], col = [], gu = [], gv = [], off = [], ex = mate.exagEstDeZ(z) * M;
-      const bajo = new THREE.Color('#d8d1c4'), alto = new THREE.Color('#aebccb');
+      const bajo = new THREE.Color(oscuro ? '#15171b' : '#d8d1c4'), alto = new THREE.Color(oscuro ? '#1d2025' : '#aebccb');
       for (const b of lista.slice(0, TOPE_EDIF)) {
-        const yb = b.h0 ? b.h0 * ex : -2 * M, yt = Math.max(b.h, b.h0 + 1) * ex;   // base 2 m enterrada: no flota en pendiente
+        // oscuro = mapa plano (el usuario: "sacá el 3D este"): el edificio es solo su planta, a ras del piso y debajo de las calles
+        const yb = oscuro ? 0 : b.h0 ? b.h0 * ex : -2 * M, yt = oscuro ? 0.5 * M : Math.max(b.h, b.h0 + 1) * ex;   // base 2 m enterrada: no flota en pendiente
         c.copy(bajo).lerp(alto, Math.min(1, b.h / 90));
         const P = b.pol.map(a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push(mundo(a[i] / E, a[i + 1] / E)); return o; });
         const vert = (p, y) => { pos.push(p[0], 0, p[1]); col.push(c.r, c.g, c.b); gu.push(b.cu); gv.push(b.cv); off.push(y); };
