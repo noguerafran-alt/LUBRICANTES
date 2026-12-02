@@ -33,7 +33,7 @@ import { crearLOD } from './modelos.js';
 import { crearAviones } from './aviones.js';
 import { crearEtiquetas } from './etiquetas.js';
 
-export const VERSION = '45110a8 2026-12-02';
+export const VERSION = '4437ec6 2026-12-02';
 const LAT0 = -38, LON0 = -64, KX = Math.cos(LAT0 * Math.PI / 180);
 const KM = 1 / 111, EXAG_AIRE = 20, EXAG_SUELO = 60;
 export const xz = (lon, lat) => [(lon - LON0) * KX, -(lat - LAT0)];

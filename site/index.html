@@ -820,6 +820,8 @@ body:has(#dl[open]), body:has(#ix-dl[open]), body:has(#pv-dl[open]) { overflow: 
       <h2 class="vt-titulo">Mapa comercial</h2>
       <p class="nota" id="co-fecha"></p>
     </div></div>
+    <label class="nota"><input type="checkbox" id="co-prueba"> Modo prueba (agrega puntos ficticios «PRUEBA …» de cada modelo 3D)</label>
+    <p class="explica" id="co-prueba-aviso" role="status" hidden><b>Datos de prueba, ficticios.</b> Los puntos «PRUEBA …» no existen: sirven para ver los modelos, las calles y las etiquetas.</p>
     <div id="co-msg" class="explica" role="status"></div>
     <div id="co-app" hidden>
       <div class="filtros">
@@ -834,6 +836,7 @@ body:has(#dl[open]), body:has(#ix-dl[open]), body:has(#pv-dl[open]) { overflow: 
         <div class="co-3d" id="co-3d"></div>
         <div class="mp-panel" id="co-panel" aria-live="polite"><p class="nota">Tocá una torre para ver su ficha.</p></div>
       </div>
+      <p class="nota" id="co-atrib"></p>
       <details class="co-tabla"><summary>Ver los puntos como tabla</summary><div id="co-tabla"></div></details>
     </div>
   </section>
@@ -931,7 +934,7 @@ obs = pd.read_csv("<span class="origen"></span>/api/bi/precios?desde=2026-11-01"
 </dialog>
 <div id="pz" class="pz" role="dialog" aria-modal="true" aria-label="Modo presentación" hidden></div>
 
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./indice3d.js":"./indice3d.js?v=__V__","./mapa3d.js":"./mapa3d.js?v=__V__","./loop4d/loop4d.js":"./loop4d/loop4d.js?v=__V__","./presentacion.js":"./presentacion.js?v=__V__"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./indice3d.js":"./indice3d.js?v=__V__","./mapa3d.js":"./mapa3d.js?v=__V__","./loop4d/loop4d.js":"./loop4d/loop4d.js?v=__V__","./loop4d-prueba.js":"./loop4d-prueba.js?v=__V__","./presentacion.js":"./presentacion.js?v=__V__"}}</script>
 <script src="/vendor/ar-provincias.js?v=1"></script>
 <script>
 // Quién es: lo inyecta el server (`__SESION__` = {usuario, rol}). Solo decide qué se muestra; la autorización es del server (403 en la API).
@@ -3759,8 +3762,12 @@ $("#pr-desde").onchange = $("#pr-hasta").onchange = () => {
 
 // ---------- Mapa comercial (motor LOOP 4D, site/loop4d/, on-demand) ----------
 // Los puntos de la app YPF son internos: /api/comercial solo trae datos dentro de Cloudera; fuera, la pestaña lo dice y no dibuja nada.
-const CO = { tok: 0, u: null, d: null, per: "", holo: false };
-const CO_TIPOS = { estacion: ["Estaciones", "#2f7bff"], aeroplanta: ["Aeroplantas", "#22d3ee"], otro: ["Otros", "#9aa5b1"] };
+const CO = { tok: 0, u: null, d: null, per: "", holo: false, prueba: [] };
+const CO_TIPOS = { estacion: ["Estaciones", "#2f7bff", "estacion"], aeroplanta: ["Aeroplantas", "#22d3ee", "aeroplanta"], otro: ["Otros", "#9aa5b1"] };
+const coPruebaOn = () => { try { return localStorage.getItem("lub_co_prueba") === "1"; } catch { return false; } };
+function coFichaPrueba(it) {
+  $("#co-panel").innerHTML = `<h3>${esc(it.titulo)}</h3><p class="nota"><b>Dato de prueba, ficticio.</b></p><dl class="co-ficha">${Object.entries(it.datos || {}).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+}
 const coNum = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
 function coCerrar() { CO.tok++; CO.u?.cerrar(); CO.u = null; $("#co-3d").replaceChildren(); }
 const coPuntos = () => CO.d.puntos.filter(p => !CO.d.periodos.length || p.periodo === CO.per);
@@ -3773,9 +3780,10 @@ function coFicha(p) {
 function coDibujar() {
   const m = $("#co-met").value, ps = coPuntos(), marcados = [...document.querySelectorAll("#co-tipos input")].filter(i => i.checked).map(i => i.value);
   document.querySelectorAll("#co-tipos label").forEach(l => { const t = l.dataset.tipo; l.querySelector("span.n").textContent = `${CO_TIPOS[t][0]} (${ps.filter(p => p.tipo === t).length})`; });
-  const capas = Object.entries(CO_TIPOS).filter(([t]) => marcados.includes(t)).map(([t, [nombre, color]]) => ({ id: t, nombre, color, tipo: "torre",
+  // la torre (altura = métrica) queda y el modelo 3D aparece al acercarse; lo de prueba va siempre rotulado PRUEBA
+  const capas = Object.entries(CO_TIPOS).filter(([t]) => marcados.includes(t)).map(([t, [nombre, color, modelo]]) => ({ id: t, nombre, color, tipo: "torre", modelo,
     items: ps.filter(p => p.tipo === t).map(p => ({ lat: p.lat, lon: p.lon, titulo: p.nombre, datos: p.metricas, valor: m ? p.metricas[m] : undefined, _p: p })) }));  // sin valor = disco chato, nunca una altura inventada
-  CO.u.actualizar(capas);
+  CO.u.actualizar([...capas, ...CO.prueba]);
   const vis = ps.filter(p => marcados.includes(p.tipo));
   $("#co-tabla").innerHTML = `<div class="tabla"><table><tr><th>Nombre</th><th>Tipo</th><th>Provincia</th>${m ? `<th class="n">${esc(m)}</th>` : ""}<th></th></tr>${vis.slice(0, 300).map(p =>
     `<tr><td>${esc(p.nombre)}</td><td>${esc(CO_TIPOS[p.tipo][0])}</td><td>${esc(p.provincia)}</td>${m ? `<td class="n">${p.metricas[m] == null ? "sin dato" : coNum.format(p.metricas[m])}</td>` : ""}<td><button type="button" data-i="${esc(p.id)}|${p.tipo}">Ver ficha</button></td></tr>`).join("")}</table></div>` +
@@ -3783,17 +3791,23 @@ function coDibujar() {
   coFicha(null);
 }
 async function abrirComercial() {
-  coCerrar(); const tok = CO.tok, msg = $("#co-msg"), app = $("#co-app");
+  coCerrar(); const tok = CO.tok, msg = $("#co-msg"), app = $("#co-app"), prueba = coPruebaOn();
+  $("#co-prueba").checked = prueba; $("#co-prueba-aviso").hidden = !prueba; $("#co-atrib").textContent = "";
   app.hidden = true; msg.hidden = false; msg.textContent = "Cargando…";
   let d;
-  try { d = await api("comercial"); } catch (e) { if (tok === CO.tok) msg.textContent = "No se pudo leer: " + e.message; return; }
+  try { d = await api("comercial"); } catch (e) { if (tok === CO.tok) msg.textContent = "No se pudo leer: " + e.message; if (!prueba) return; d = null; }
   if (tok !== CO.tok) return;
-  if (!d.disponible) { msg.textContent = d.motivo + "."; return; }
+  if (!d?.disponible) {   // sin datos comerciales solo el modo prueba monta el motor, con las capas ficticias nada más
+    if (!prueba) { msg.textContent = d.motivo + "."; return; }
+    d = { disponible: false, puntos: [], metricas: [], periodos: [], avisos: [] };
+  }
   let mod;
-  try { mod = await import("./loop4d/loop4d.js"); } catch (e) { if (tok === CO.tok) msg.textContent = "No se pudo cargar el motor 3D (" + e.message + ")."; return; }
+  try { mod = await import("./loop4d/loop4d.js"); CO.prueba = prueba ? (await import("./loop4d-prueba.js")).CAPAS_PRUEBA : []; } catch (e) { if (tok === CO.tok) msg.textContent = "No se pudo cargar el motor 3D (" + e.message + ")."; return; }
   if (tok !== CO.tok) return;
   CO.d = d; msg.hidden = true; app.hidden = false;   // visible antes de montar: el motor mide el contenedor
-  try { CO.u = mod.montar($("#co-3d"), { contornos: mod.contornosDeARGEO(window.AR_GEO), capas: [], onElegir: it => coFicha(it?._p || null) }); }
+  // relieve estilizado (alturas de AWS Terrain Tiles) y calles/ciudades (OpenFreeMap) piden red; sin ella quedan el piso plano, los modelos y las etiquetas
+  try { CO.u = mod.montar($("#co-3d"), { contornos: mod.contornosDeARGEO(window.AR_GEO), capas: [], teselas: true, modelos: true, ciudad: true, etiquetas: true,
+    onAviso: (k, m) => console.info("[loop4d]", k, m), onElegir: it => it?._p ? coFicha(it._p) : it?._prueba ? coFichaPrueba(it) : coFicha(null) }); }
   catch (e) { app.hidden = true; msg.hidden = false; msg.textContent = /WebGL/i.test(e.message) ? "Este navegador no tiene WebGL, así que no puede dibujar el mapa 3D." : "No se pudo dibujar el mapa 3D (" + e.message + ")."; return; }
   $("#co-fecha").textContent = d.archivo_mtime ? "Archivo actualizado el " + fechaAR(d.archivo_mtime.slice(0, 10)) + "." : "";
   $("#co-met").innerHTML = '<option value="">Sin métrica (altura fija)</option>' + d.metricas.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
@@ -3806,8 +3820,10 @@ async function abrirComercial() {
   $("#co-avisos-t").textContent = `Avisos del archivo (${d.avisos?.length || 0})`;
   $("#co-avisos-l").innerHTML = (d.avisos || []).map(a => `<li>${esc(a)}</li>`).join("");
   CO.holo = false; $("#co-holo").setAttribute("aria-pressed", "false");
-  coDibujar(); CO.u.volarA(coPuntos().map(p => ({ lat: p.lat, lon: p.lon })));
+  coDibujar(); CO.u.volarA([...coPuntos(), ...CO.prueba.flatMap(c => c.items)].map(p => ({ lat: p.lat, lon: p.lon })));
+  $("#co-atrib").textContent = (CO.u.atribucion || []).join(" · ");
 }
+$("#co-prueba").onchange = e => { try { localStorage.setItem("lub_co_prueba", e.target.checked ? "1" : "0"); } catch {} abrirComercial(); };
 $("#co-met").onchange = () => CO.u && coDibujar();
 $("#co-tipos").onchange = () => CO.u && coDibujar();
 $("#co-per").oninput = () => { CO.per = CO.d.periodos[$("#co-per").value]; $("#co-per-v").textContent = CO.per; if (CO.u) coDibujar(); };
