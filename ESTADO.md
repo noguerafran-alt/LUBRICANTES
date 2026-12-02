@@ -1,5 +1,17 @@
 # ESTADO
 
+## Mapa comercial: relieve, calles, modelos 3D, etiquetas y modo prueba (2026-12-02, rama lub-mapa-ciudad)
+- Pedido: "calles y ciudades con los modelos three js simulados... en modo prueba" y "Sí, prendelos". `site/loop4d/` re-vendorizado desde LOOP-4D 4437ec6 (suma `ciudad.js`). La pestaña ahora llama `montar` con `teselas`, `modelos`, `ciudad` y `etiquetas` en true y `onAviso` = `console.info`; estaciones y aeroplantas llevan torre (altura = métrica) **y** `modelo`. La atribución del motor (`u.atribucion`) se ve bajo el mapa.
+- Hosts nuevos que pide el navegador al abrir la pestaña (no antes): `s3.amazonaws.com` (relieve), `tiles.openfreemap.org` (calles/ciudades) (relieve estilizado, sin satélite). Sin red quedan el piso plano, los modelos y las etiquetas; la pestaña no se rompe.
+- **Modo prueba**: casilla apagada por defecto (`localStorage lub_co_prueba`); agrega 13 puntos ficticios «PRUEBA …» (los 6 modelos: estacion, refineria, puerto, pozo, planta, aeroplanta en CABA/La Plata/Neuquén/Mendoza/Bahía Blanca) de `site/loop4d-prueba.js` (módulo ES servido como estático, importmap con `?v=`; `demo()` verifica rótulo y coordenadas) con el aviso «Datos de prueba, ficticios». Sin `LUB_COMERCIAL` el modo prueba monta el motor solo con esas capas; con datos reales van aparte y rotulados.
+- Verificado con Chrome headless (WebGL por software), three 0.170: sin errores en consola, relieve, calles/edificios/nombres a zoom ciudad, modelos de estación y aeroplanta al acercarse, con y sin red (hosts bloqueados), y el motor no se baja hasta abrir la pestaña. Torre y modelo conviven y se leen (la torre es fina de cerca).
+- No verificado: Cloudera real, con datos comerciales reales ni con relieve de zonas montañosas; con red bloqueada y la plantilla ficticia, a zoom de ciudad una torre de aeroplanta puede cubrir el suelo (comportamiento del motor).
+
+- Inspección del orquestador (navegador del preview, three 0.170, usuario de prueba solo en memoria): Palermo a nivel calle con calles,
+  barrios, estación PRUEBA con cartel y aeroplanta Aeroparque; con `fetch`/`Image` a s3.amazonaws.com y tiles.openfreemap.org
+  bloqueados, motor montado con piso plano, modelos y etiquetas y sin errores; al cambiar de pestaña `CO.u` = null y sin canvas.
+- Corrección lub-test: `server.py` ahora sirve `.svg` de `site/` como `image/svg+xml` (`max-age=3600`); antes `/loop4d/logo-ypf.svg` daba 404. Assert en el test HTTP.
+
 ## Mapa comercial: motor LOOP 4D nuevo (2026-12-02, rama loop4d-motor-nuevo)
 - Pedido: "ponele la copia nueva a lubris". `site/loop4d/` re-vendorizado desde LOOP-4D 45110a8 (antes b87decb): suma `teselas.js`,
   `modelos.js`, `aviones.js`, `etiquetas.js` y `logo-ypf.svg`, que el motor nuevo importa estáticamente. Todas sus opciones nuevas

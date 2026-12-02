@@ -2738,9 +2738,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.enviar(200, (SITE / "ml-callback.html").read_bytes(), "text/html; charset=utf-8", [("Cache-Control", "no-store")])
         if u.path in ("/favicon.svg", "/favicon.ico"):  # el navegador pide .ico por defecto: se le da el mismo SVG
             return self.enviar(200, (SITE / "favicon.svg").read_bytes(), "image/svg+xml", [("Cache-Control", "public, max-age=86400")])
-        if u.path.endswith((".js", ".mjs", ".glb", ".mp4", ".jpg")):  # resolve + is_relative_to contra traversal
+        if u.path.endswith((".js", ".mjs", ".glb", ".mp4", ".jpg", ".svg")):  # resolve + is_relative_to contra traversal
             f = (SITE / u.path.lstrip("/")).resolve()
             if f.is_file() and f.is_relative_to(SITE.resolve()):
+                if f.suffix == ".svg":  # el logo de las estaciones del motor 3D (loop4d/logo-ypf.svg)
+                    return self.enviar(200, f.read_bytes(), "image/svg+xml", [("Cache-Control", "public, max-age=3600")])
                 if f.suffix == ".glb":  # con ?v=<hash> la URL cambia si el archivo cambia: immutable; sin ella, poco cache
                     cc = "public, max-age=31536000, immutable" if q.get("v") else "public, max-age=3600"
                     return self.enviar(200, f.read_bytes(), "model/gltf-binary", [("Cache-Control", cc)])
@@ -3776,6 +3778,8 @@ def demo():
     ru, co, ad = COOK("RTIC"), COOK("COMERCIAL"), COOK("ADMIN")
     assert get("/api/comercial", SIN)[0] == 401 and get("/api/comercial", ru)[0] == 200 and json.loads(get("/api/comercial", ru)[1])["disponible"] is False   # sin LUB_COMERCIAL: «solo en Cloudera»
     assert not [r for r in (*BAJADA_FIJOS, *BAJADA_DIRS) if "comercial" in r]   # los datos de la app YPF no viajan en bajada.zip ni en paquete.zip
+    _pr = (SITE / "loop4d-prueba.js").read_text(encoding="utf-8")   # modo prueba del Mapa comercial: todo ítem ficticio lleva el rótulo PRUEBA
+    assert '"PRUEBA " + titulo' in _pr and "loop4d-prueba.js" in INDEX.read_text(encoding="utf-8")
     assert get("/api/vitrina", SIN)[0] == 401 and get("/api/vitrina", {"Cookie": "lub_sesion=basura"})[0] == 401 and get("/api/yo", SIN)[0] == 401   # sin sesión: cerrado
     assert get("/api/bi/precios", SIN)[0] == 200 and get("/api/bi/diccionario", SIN)[0] == 200 and get("/salud", SIN)[0] == 200 and get("/robots.txt", SIN)[0] == 200   # abiertos a propósito
     assert get("/ml-callback", SIN)[0] == 200 and get("/favicon.svg", SIN)[0] == 200 and get("/vendor/three.module.min.js", SIN)[0] == 200
@@ -3850,6 +3854,8 @@ def demo():
     assert re.search(r"loop4d/loop4d\.js\?v=[0-9a-f]{10}\b", ix)   # el motor 3D del Mapa comercial entra al importmap con ?v=
     lj = urllib.request.urlopen(base + "/loop4d/loop4d.js?v=x")
     assert lj.headers["Content-Type"].startswith("text/javascript") and "immutable" in lj.headers["Cache-Control"] and urllib.request.urlopen(base + "/loop4d/OrbitControls.js").status == 200
+    sv = urllib.request.urlopen(base + "/loop4d/logo-ypf.svg")   # textura del logo de las estaciones (modelos.js)
+    assert sv.status == 200 and sv.headers["Content-Type"] == "image/svg+xml" and "max-age" in sv.headers["Cache-Control"]
     with tempfile.TemporaryDirectory() as td:  # la versión cambia con cualquier módulo propio
         tp = Path(td)
         (tp / "i.html").write_bytes(b"__V__")
