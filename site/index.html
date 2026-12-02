@@ -3805,8 +3805,8 @@ async function abrirComercial() {
   try { mod = await import("./loop4d/loop4d.js"); CO.prueba = prueba ? (await import("./loop4d-prueba.js")).CAPAS_PRUEBA : []; } catch (e) { if (tok === CO.tok) msg.textContent = "No se pudo cargar el motor 3D (" + e.message + ")."; return; }
   if (tok !== CO.tok) return;
   CO.d = d; msg.hidden = true; app.hidden = false;   // visible antes de montar: el motor mide el contenedor
-  // relieve estilizado (alturas de AWS Terrain Tiles) y calles/ciudades (OpenFreeMap) piden red; sin ella quedan el piso plano, los modelos y las etiquetas
-  try { CO.u = mod.montar($("#co-3d"), { contornos: mod.contornosDeARGEO(window.AR_GEO), capas: [], teselas: true, modelos: true, ciudad: true, etiquetas: true,
+  // mapa plano y negro (pedido del usuario 2026-12-02): sin relieve; calles/ciudades (OpenFreeMap) piden red; sin ella quedan contornos, modelos y etiquetas
+  try { CO.u = mod.montar($("#co-3d"), { contornos: mod.contornosDeARGEO(window.AR_GEO), capas: [], teselas: false, oscuro: true, modelos: true, ciudad: true, etiquetas: true,
     onAviso: (k, m) => console.info("[loop4d]", k, m), onElegir: it => it?._p ? coFicha(it._p) : it?._prueba ? coFichaPrueba(it) : coFicha(null) }); }
   catch (e) { app.hidden = true; msg.hidden = false; msg.textContent = /WebGL/i.test(e.message) ? "Este navegador no tiene WebGL, así que no puede dibujar el mapa 3D." : "No se pudo dibujar el mapa 3D (" + e.message + ")."; return; }
   $("#co-fecha").textContent = d.archivo_mtime ? "Archivo actualizado el " + fechaAR(d.archivo_mtime.slice(0, 10)) + "." : "";

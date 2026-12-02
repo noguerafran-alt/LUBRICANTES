@@ -24,6 +24,8 @@
 //   ciudad: true|{url}             calles por clase, edificios extruidos (z14) y nombres de ciudades/pueblos (teselas vectoriales de
 //                                 OpenFreeMap, © OpenStreetMap contributors · © OpenMapTiles) sobre el relieve. import() dinámico de ./ciudad.js: sin la
 //                                 opción no se baja nada (ni hace falta el archivo). Si falla, avisa por onAviso('ciudad'). No en holo.
+//   oscuro: true                  mapa plano y negro (pedido del usuario 2026-12-02): fondo negro, sin piso ni grilla, contornos grises,
+//                                 calles y edificios de `ciudad` en grises. Pensado con teselas: false (sin relieve).
 //   aviones3d: {construirAvion, FAMILIA_DE, LIVERY_ALIAS, CLASE, FAMILIAS, COLORES_AEROLINEA, rutaLiveries}  (avion3d.js de A4D)
 import * as THREE from 'three';
 import { OrbitControls } from './OrbitControls.js';
@@ -33,7 +35,7 @@ import { crearLOD } from './modelos.js';
 import { crearAviones } from './aviones.js';
 import { crearEtiquetas } from './etiquetas.js';
 
-export const VERSION = '4437ec6 2026-12-02';
+export const VERSION = '2c83c9e 2026-12-02';
 const LAT0 = -38, LON0 = -64, KX = Math.cos(LAT0 * Math.PI / 180);
 const KM = 1 / 111, EXAG_AIRE = 20, EXAG_SUELO = 60;
 export const xz = (lon, lat) => [(lon - LON0) * KX, -(lat - LAT0)];
@@ -90,7 +92,8 @@ function matCana(U, color) {
 
 export function montar(host, { contornos = [], capas = [], onElegir = () => {}, fondo = '#02060c', vr = false, holoEspejo = true,
                                 teselas = false, modelos = false, modelosExtra = {}, aviones3d = null, onAviso = () => {},
-                                etiquetas = false, google = null, ciudad = false } = {}) {
+                                etiquetas = false, google = null, ciudad = false, oscuro = false } = {}) {
+  if (oscuro) fondo = '#000';
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   canvas.tabIndex = 0;
@@ -134,7 +137,8 @@ export function montar(host, { contornos = [], capas = [], onElegir = () => {}, 
   }
   const lg = new THREE.BufferGeometry();
   lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  const lineas = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#2fb6d6', transparent: true, opacity: 0.55 }));
+  const lineas = new THREE.LineSegments(lg, new THREE.LineBasicMaterial(oscuro ? { color: '#59626e', transparent: true, opacity: 0.85 }
+    : { color: '#2fb6d6', transparent: true, opacity: 0.55 }));
   lineas.renderOrder = 2;
   base.add(lineas);
   mundo.add(base);
@@ -148,7 +152,8 @@ export function montar(host, { contornos = [], capas = [], onElegir = () => {}, 
   if (tes) piso.visible = grilla.visible = false;   // piso y grilla oscurecían/cortaban las teselas (vuelven si fallan)
   // con relieve el piso es opaco: la cámara no baja del horizonte (0.62π servía para ver pozos bajo el piso translúcido)
   const conRelieve = !!tes && (teselas === true || (teselas.relieve !== false && teselas.fuente !== 'ign'));
-  if (conRelieve) controles.maxPolarAngle = Math.PI * 0.48;
+  if (conRelieve || oscuro) controles.maxPolarAngle = Math.PI * 0.48;   // oscuro: sin piso, desde abajo se verían los modelos al revés
+  if (oscuro) piso.visible = grilla.visible = false;   // todo negro: el fondo hace de piso
   const lonLat = (v) => [v.x / KX + LON0, LAT0 - v.z];
   const alt = (lon, lat) => (tes && !tesFallo && tes.alturaEn?.(lon, lat)) || 0;   // y del terreno (0 sin relieve)
   const lod = modelos ? crearLOD(mundo, camara, { tipos: Object.fromEntries(MODELOS.map(k => [k, modelosExtra[k] || {}])), alturaEn: alt }) : null;
@@ -159,7 +164,7 @@ export function montar(host, { contornos = [], capas = [], onElegir = () => {}, 
   let ciu = null, cerrado = false;
   if (ciudad) import('./ciudad.js').then(({ crearCiudad }) => {
     if (cerrado) return;   // cerrar() llegó mientras se bajaba el módulo
-    ciu = crearCiudad(mundo, camara, { ...(ciudad === true ? {} : ciudad), alturaEn: alt, alto: () => canvas.clientHeight, onError: m => onAviso('ciudad', m) });
+    ciu = crearCiudad(mundo, camara, { ...(ciudad === true ? {} : ciudad), alturaEn: alt, alto: () => canvas.clientHeight, oscuro, onError: m => onAviso('ciudad', m) });
     ciu.setVisible(modoAct !== 'holo');
   }).catch(e => onAviso('ciudad', `no cargó ciudad.js: ${e.message}`));
   let g3d = null, g3dPide = 0;
@@ -329,7 +334,7 @@ export function montar(host, { contornos = [], capas = [], onElegir = () => {}, 
     modoAct = m;
     escena.background.set(m === 'holo' ? '#000' : fondo);
     escena.fog = m === 'holo' ? null : niebla;
-    grilla.visible = piso.visible = m !== 'holo' && (!tes || tesFallo);
+    grilla.visible = piso.visible = m !== 'holo' && (!tes || tesFallo) && !oscuro;
     ciu?.setVisible(m !== 'holo');
     if (m !== 'mapa') cerrarGoogle();   // Google 3D solo a pedido en modo mapa: nunca en show ni en el holograma
     if (m !== 'holo') mundo.rotation.y = 0;

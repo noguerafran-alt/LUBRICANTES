@@ -1,5 +1,10 @@
 # ESTADO
 
+## Mapa comercial: plano y negro (2026-12-02, rama feat/mapa-comercial-oscuro)
+- Pedido: "usemos un mapa totalmente plano sin relieves con los modelos 3D, y que se vea todo en negro". Motor re-vendorizado desde
+  LOOP-4D con la opción `oscuro`; la pestaña monta con `teselas: false` (sin relieve, ya no pide s3.amazonaws.com) y `oscuro: true`
+  (fondo negro, contornos grises, calles en grises, edificios planos). Modelos, etiquetas, ciudad y modo prueba siguen igual.
+
 ## Mapa comercial: relieve, calles, modelos 3D, etiquetas y modo prueba (2026-12-02, rama lub-mapa-ciudad)
 - Pedido: "calles y ciudades con los modelos three js simulados... en modo prueba" y "Sí, prendelos". `site/loop4d/` re-vendorizado desde LOOP-4D 4437ec6 (suma `ciudad.js`). La pestaña ahora llama `montar` con `teselas`, `modelos`, `ciudad` y `etiquetas` en true y `onAviso` = `console.info`; estaciones y aeroplantas llevan torre (altura = métrica) **y** `modelo`. La atribución del motor (`u.atribucion`) se ve bajo el mapa.
 - Hosts nuevos que pide el navegador al abrir la pestaña (no antes): `s3.amazonaws.com` (relieve), `tiles.openfreemap.org` (calles/ciudades) (relieve estilizado, sin satélite). Sin red quedan el piso plano, los modelos y las etiquetas; la pestaña no se rompe.
