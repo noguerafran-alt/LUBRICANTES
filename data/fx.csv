@@ -48,9 +48,11 @@ fecha,moneda,por_usd,fuente
 2026-11-27,BRL,5.543,bcb_ptax
 2026-11-30,BRL,5.5501,bcb_ptax
 2026-12-01,BRL,5.5686,bcb_ptax
+2026-12-02,BRL,5.5912,bcb_ptax
 2026-11-24,ARS,1593,bcra_cambiarias
 2026-11-25,ARS,1604,bcra_cambiarias
 2026-11-26,ARS,1601.5,bcra_cambiarias
 2026-11-27,ARS,1605,bcra_cambiarias
 2026-11-30,ARS,1610,bcra_cambiarias
 2026-12-01,ARS,1617,bcra_cambiarias
+2026-12-02,ARS,1615,bcra_cambiarias
