@@ -43,10 +43,11 @@ ENERGIA_F = ["mes", "empresa", "producto", "canal", "provincia", "cantidad"]
 # Una serie cuyo último dato publicado es más viejo que esto está cortada (hay ids que existen pero se frenaron años atrás).
 MAX_ATRASO_DIAS = {"D": 120, "M": 150, "T": 300}
 
-CKAN = "http://datos.energia.gob.ar/api/3/action/package_show?id=5bdc436c-60d4-4c86-98ab-59834d047700"
-RECURSO_ID = "f0e4e10a-e4b8-44e6-bd16-763a43742107"
-ENERGIA_URL = ("http://datos.energia.gob.ar/dataset/5bdc436c-60d4-4c86-98ab-59834d047700/resource/" + RECURSO_ID +
-               "/download/ventas-excluye-ventas-a-empresas-del-sector-.csv")
+# Por nombre (slug), no por UUID: en la migración del portal de noviembre de 2026 los UUID cambiaron y el slug quedó igual.
+CKAN = "https://datos.energia.gob.ar/api/3/action/package_show?id=refinacion-y-comercializacion-de-petroleo-gas-y-derivados-tablas-dinamicas"
+RECURSO_ID = "fbe9686c-9ec6-4785-939c-e04e2f3ccc00"  # «Ventas, (excluye ventas a empresas del sector)» desde la migración (antes f0e4e10a-…)
+ENERGIA_URL = ("https://datos.energia.gob.ar/dataset/53236640-6a79-4033-b4ff-c543fd2a3689/resource/" + RECURSO_ID +
+               "/download/ventas_excluye_ventas_a_empresas_del_sector_322.csv")
 ENERGIA_COLS = ["anio", "mes", "empresa", "subtipodecomercializacion", "producto", "provincia", "cantidad"]
 TODAS = "Todas"
 DEADLINE_S = 25 * 60  # el job admite 30 min
@@ -177,13 +178,23 @@ def series(hoy=None):
     return ok, vacias
 
 
+def recurso_energia(recursos):
+    """El recurso de ventas en la lista de CKAN: por id y, si el portal le cambió el id, por nombre (exactamente uno; si no, None: no se adivina)."""
+    por_id = [r for r in recursos if r.get("id") == RECURSO_ID]
+    if por_id:
+        return por_id[0]
+    norm = lambda s: re.sub(r"[^a-z ]", "", (s or "").lower())
+    por_nombre = [r for r in recursos if "ventas excluye ventas a empresas del sector" in re.sub(r" +", " ", norm(r.get("name")))]
+    return por_nombre[0] if len(por_nombre) == 1 else None
+
+
 def url_energia():
     """URL del CSV según CKAN (puede cambiar); si CKAN no contesta, la directa del relevamiento."""
     try:
         st, cuerpo = pedir(CKAN, timeout=30)
-        for r in json.loads(cuerpo)["result"]["resources"]:
-            if r.get("id") == RECURSO_ID and r.get("url"):
-                return r["url"]
+        r = recurso_energia(json.loads(cuerpo)["result"]["resources"])
+        if r and r.get("url"):
+            return r["url"]
     except (OSError, ValueError, KeyError) as e:
         print("CKAN no respondió, uso la URL directa:", e, flush=True)
     return ENERGIA_URL
@@ -325,6 +336,10 @@ def fx_bcra(hoy=None):
 
 def demo():
     import tempfile
+    rs = [{"id": "x1", "name": "Compras"}, {"id": "x2", "name": " Ventas, (excluye ventas a empresas del sector)", "url": "u2"},
+          {"id": "x3", "name": "Ventas a empresas del sector"}]
+    assert recurso_energia(rs)["id"] == "x2" and recurso_energia([{"id": RECURSO_ID, "name": "otro"}])["id"] == RECURSO_ID
+    assert recurso_energia(rs + [{"id": "x4", "name": "Ventas (excluye ventas a empresas del sector) bis"}]) is None and recurso_energia([]) is None  # dos candidatos: no se adivina
     eb = json.dumps({"status": 200, "results": [
         {"fecha": "2026-11-18", "detalle": [{"codigoMoneda": "USD", "tipoPase": 0, "tipoCotizacion": 1559.5}]},
         {"fecha": "2026-11-17", "detalle": [{"codigoMoneda": "USD", "tipoCotizacion": 1552.0}]},

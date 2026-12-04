@@ -709,3 +709,4 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-04,fx_bcra,200,8,8,0,0,,0
 2026-12-04,correo_tarifas,,301,301,0,0,,0
 2026-12-04,casa,,6,5,0,0,fallaron: energia,0
+2026-12-04,macro_energia,200,6537362,130705,0,0,,0

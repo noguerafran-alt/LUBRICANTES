@@ -1,5 +1,11 @@
 # ESTADO
 
+## La SE migró su portal: energía vuelve a bajar (2026-12-04, rama fix/se-portal-nuevo)
+- Discrepancia: el paso `energia` de casa falló del 27/11 al 4/12 («No route to host» hasta el 3/12, y el 4/12 `HTTP 404`). datos.energia.gob.ar migró: el dataset `5bdc436c-…` ya no existe y el mismo contenido está en `53236640-…`, con el mismo slug `refinacion-y-comercializacion-de-petroleo-gas-y-derivados-tablas-dinamicas`. El recurso de ventas ahora es `fbe9686c-…`: 751 MB, `last_modified` 2026-11-24, columnas de siempre más `tipodecomercializacion`, `unidad`, `pais` e `indice_tiempo`.
+- `macro.py`: `CKAN` por slug, no por UUID, y https. `recurso_energia(recursos)` busca por id; si cambió, busca el único recurso «Ventas, (excluye ventas a empresas del sector)», y si hay 0 o 2 no adivina. Lo usan `url_energia` y `recolector_casa.consultar_lm`. `ENERGIA_URL` apunta a la URL nueva. Assert en `demo()`.
+- Bajada real desde la PC (51 s, 6.537.362 filas leídas): `data/macro/energia.csv` tiene 130.705 filas, último mes 2026-10 (antes, 2026-09). Las 130.122 filas anteriores son idénticas (0 diferencias). Octubre: declaran las 7 empresas de siempre, YPF automotrices 3.947 m³ (septiembre 5.064) y share 32,3 % (septiembre 37,7 %). Es lo que publica la SE: no se corrige ni se interpreta; puede ser una declaración tardía o parcial (sin verificar).
+- `energia_origen.json` no se tocó: lo actualiza el paso de casa de mañana, que va a ver `last_modified` 2026-11-24 y bajar de nuevo.
+
 ## Mapa comercial: plano y negro (2026-12-02, rama feat/mapa-comercial-oscuro)
 - Pedido: "usemos un mapa totalmente plano sin relieves con los modelos 3D, y que se vea todo en negro". Motor re-vendorizado desde
   LOOP-4D con la opción `oscuro`; la pestaña monta con `teselas: false` (sin relieve, ya no pide s3.amazonaws.com) y `oscuro: true`
