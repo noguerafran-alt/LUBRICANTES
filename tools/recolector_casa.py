@@ -58,7 +58,8 @@ def consultar_lm():
     req = urllib.request.Request(macro.CKAN, headers={"User-Agent": macro.UA})
     with urllib.request.urlopen(req, timeout=60) as r:
         recursos = json.load(r)["result"]["resources"]
-    return next(x for x in recursos if x["id"] == macro.RECURSO_ID).get("last_modified")
+    r = macro.recurso_energia(recursos)
+    return r.get("last_modified") if r else None
 
 
 def fila_casa(fecha, resultados):
