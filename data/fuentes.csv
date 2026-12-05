@@ -746,3 +746,4 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-05,fx_bcra,200,8,8,0,0,,0
 2026-12-05,correo_tarifas,,356,356,0,0,,0
 2026-12-05,casa,,5,5,0,0,,0
+2026-12-05,ml,200,0,0,0,0,"token válido pero 0 publicaciones (295 productos encontrados; items: HTTP 403 ×295 ({""blocked_by"":""PolicyAgent"",""message"":""At least one policy returned UNAUTHORIZED."",""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES"",""status"":403}))",0
