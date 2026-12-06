@@ -747,3 +747,45 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-05,correo_tarifas,,356,356,0,0,,0
 2026-12-05,casa,,5,5,0,0,,0
 2026-12-05,ml,200,0,0,0,0,"token válido pero 0 publicaciones (295 productos encontrados; items: HTTP 403 ×295 ({""blocked_by"":""PolicyAgent"",""message"":""At least one policy returned UNAUTHORIZED."",""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES"",""status"":403}))",0
+2026-12-06,ypf_gql,200,69,0,0,0,,0
+2026-12-06,vtex_carrefour,200,185,8,116,0,,61
+2026-12-06,vtex_masonline,200,61,36,6,0,,19
+2026-12-06,vtex_easy,200,48,14,0,0,,34
+2026-12-06,vtex_norauto,200,95,46,1,0,,48
+2026-12-06,vtex_daytona,200,12,8,0,0,,4
+2026-12-06,vtex_br_pitstop,200,200,7,79,0,,114
+2026-12-06,vtex_br_altese,200,139,5,47,0,,87
+2026-12-06,shopify_datri,200,298,22,3,0,,273
+2026-12-06,tn_lspalermo,200,114,32,2,0,,80
+2026-12-06,tn_spch,200,48,24,8,0,,16
+2026-12-06,tn_rano,200,93,0,91,0,,2
+2026-12-06,tn_olafil,200,58,20,7,0,,31
+2026-12-06,tn_lubrimaster,200,64,34,16,0,,14
+2026-12-06,tn_lubricentrodg,200,10,9,0,0,,1
+2026-12-06,tn_exporepuestos,200,40,7,4,0,,29
+2026-12-06,tn_netrenault,200,23,2,0,0,,21
+2026-12-06,tn_gramaglia,200,12,0,0,0,,12
+2026-12-06,tn_torooils,200,25,12,0,0,,13
+2026-12-06,tn_comprarmarket,200,16,9,2,0,,5
+2026-12-06,woo_larutaok,200,60,30,0,0,,30
+2026-12-06,woo_ceridono,200,10,1,0,0,,9
+2026-12-06,woo_allende,200,24,5,18,0,,1
+2026-12-06,woo_fiatturin,403,0,0,0,0,HTTP 403 en search=aceite page=1,0
+2026-12-06,odoo_performancelube,200,472,35,333,0,,104
+2026-12-06,presta_motoracing,200,148,12,25,0,,111
+2026-12-06,helix_api,200,8,8,0,0,,0
+2026-12-06,ml_cat,200,4,0,0,0,,0
+2026-12-06,ml,200,0,0,0,0,"token válido pero 0 publicaciones (298 productos encontrados; items: HTTP 403 ×298 ({""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES"",""status"":403,""message"":""At least one policy returned UNAUTHORIZED."",""blocked_by"":""PolicyAgent""}))",0
+2026-12-06,vtex_norauto_envios,200,48,48,0,0,,0
+2026-12-06,macro_302_3_s_originaljes_0_s_17,,0,0,0,0,TimeoutError: The read operation timed out,0
+2026-12-06,macro_365_3_ventas_de_ypf_i__20,,0,0,0,0,TimeoutError: The read operation timed out,0
+2026-12-06,macro_38_3_aniu_1994_m_27,,0,0,0,0,TimeoutError: The read operation timed out,0
+2026-12-06,macro_302_3_s_tendencirga_0_s_30,,0,0,0,0,TimeoutError: The read operation timed out,0
+2026-12-06,macro_11_3_emc_2004_m_25,,0,0,0,0,TimeoutError: The read operation timed out,0
+2026-12-06,macro_11_3_isom_2004_m_39,,0,0,0,0,TimeoutError: The read operation timed out,0
+2026-12-06,macro_33_2_isac_sin_edad_0_m_23_56,,0,0,0,0,TimeoutError: The read operation timed out,0
+2026-12-06,macro_149_1_sor_priado_octu_0_25,,0,0,0,0,TimeoutError: The read operation timed out,0
+2026-12-06,macro_92_2_tipo_cambiion_0_0_21_24,,0,0,0,0,TimeoutError: The read operation timed out,0
+2026-12-06,macro_series,200,15,6,0,0,,0
+2026-12-06,fx_bcb_ptax,200,7,7,0,0,,0
+2026-12-06,fx_bcra,200,7,7,0,0,,0
