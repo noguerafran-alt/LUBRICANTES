@@ -986,7 +986,9 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-10,fx_bcra,200,6,6,0,0,,0
 2026-12-10,correo_tarifas,,334,334,0,0,,0
 2026-12-10,casa,,5,5,0,0,,0
-2026-12-11,ypf_gql,200,0,0,0,0,HTTP 200 sin data: <html><head><title>Request Rejected</title></head><body>The requested URL was rejected. Please consult with your adminis,0
+2026-12-11,shopify_datri,200,298,22,3,0,,273
+2026-12-11,ml,200,0,0,0,0,"token válido pero 0 publicaciones (297 productos encontrados; items: HTTP 403 ×297 ({""blocked_by"":""PolicyAgent"",""message"":""At least one policy returned UNAUTHORIZED."",""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES"",""status"":403}))",0
+2026-12-11,ypf_gql,200,69,0,0,0,,0
 2026-12-11,vtex_carrefour,200,185,9,114,0,,62
 2026-12-11,vtex_masonline,200,69,36,14,0,,19
 2026-12-11,vtex_easy,200,48,14,0,0,,34
@@ -994,7 +996,6 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-11,vtex_daytona,200,12,8,0,0,,4
 2026-12-11,vtex_br_pitstop,200,200,6,77,0,,117
 2026-12-11,vtex_br_altese,200,137,5,42,0,,90
-2026-12-11,shopify_datri,200,298,22,3,0,,273
 2026-12-11,tn_lspalermo,200,113,37,5,0,,71
 2026-12-11,tn_spch,200,48,23,9,0,,16
 2026-12-11,tn_rano,200,92,0,90,0,,2
@@ -1009,13 +1010,13 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-11,woo_larutaok,200,60,30,0,0,,30
 2026-12-11,woo_ceridono,200,10,1,0,0,,9
 2026-12-11,woo_allende,200,24,5,18,0,,1
-2026-12-11,woo_fiatturin,403,0,0,0,0,HTTP 403 en search=aceite page=1,0
-2026-12-11,odoo_performancelube,200,472,36,334,0,,102
+2026-12-11,woo_fiatturin,200,94,2,25,0,,67
+2026-12-11,odoo_performancelube,200,473,36,335,0,,102
 2026-12-11,presta_motoracing,200,148,12,25,0,,111
 2026-12-11,helix_api,200,8,8,0,0,,0
 2026-12-11,ml_cat,200,4,0,0,0,,0
-2026-12-11,ml,200,0,0,0,0,"token válido pero 0 publicaciones (297 productos encontrados; items: HTTP 403 ×297 ({""blocked_by"":""PolicyAgent"",""message"":""At least one policy returned UNAUTHORIZED."",""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES"",""status"":403}))",0
 2026-12-11,vtex_norauto_envios,200,192,82,0,0,,0
+2026-12-10,sepa,200,1204,875,0,0,,329
 2026-12-11,macro_302_3_s_originaljes_0_s_17,200,176,176,0,0,,0
 2026-12-11,macro_365_3_ventas_de_ypf_i__20,200,332,332,0,0,,0
 2026-12-11,macro_38_3_anit_1994_m_21,200,382,382,0,0,,0
@@ -1034,3 +1035,5 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-11,macro_series,200,15,15,0,0,,0
 2026-12-11,fx_bcb_ptax,200,8,8,0,0,,0
 2026-12-11,fx_bcra,200,6,6,0,0,,0
+2026-12-11,correo_tarifas,,301,301,0,0,,0
+2026-12-11,casa,,5,5,0,0,,0
