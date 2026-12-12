@@ -1037,15 +1037,16 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-11,fx_bcra,200,6,6,0,0,,0
 2026-12-11,correo_tarifas,,301,301,0,0,,0
 2026-12-11,casa,,5,5,0,0,,0
+2026-12-12,shopify_datri,200,298,22,3,0,,273
+2026-12-12,ml,200,0,0,0,0,"token válido pero 0 publicaciones (298 productos encontrados; items: HTTP 403 ×298 ({""status"":403,""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES"",""message"":""At least one policy returned UNAUTHORIZED."",""blocked_by"":""PolicyAgent""}))",0
 2026-12-12,ypf_gql,200,69,0,0,0,,0
 2026-12-12,vtex_carrefour,200,185,9,114,0,,62
 2026-12-12,vtex_masonline,200,69,36,14,0,,19
 2026-12-12,vtex_easy,200,48,14,0,0,,34
-2026-12-12,vtex_norauto,500,0,0,0,0,HTTP 500 en fq=C:/3/20/ _from=0,0
+2026-12-12,vtex_norauto,200,94,46,0,0,,48
 2026-12-12,vtex_daytona,200,12,8,0,0,,4
 2026-12-12,vtex_br_pitstop,200,200,6,75,0,,119
 2026-12-12,vtex_br_altese,200,137,5,40,0,,92
-2026-12-12,shopify_datri,200,298,22,3,0,,273
 2026-12-12,tn_lspalermo,200,113,32,2,0,,79
 2026-12-12,tn_spch,200,48,23,9,0,,16
 2026-12-12,tn_rano,200,92,0,90,0,,2
@@ -1057,15 +1058,16 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-12,tn_gramaglia,200,12,0,0,0,,12
 2026-12-12,tn_torooils,200,0,0,0,0,"categoria vacia, revisar fq",0
 2026-12-12,tn_comprarmarket,200,16,9,1,0,,6
-2026-12-12,woo_larutaok,0,0,0,0,0,no se pudo leer robots.txt,0
-2026-12-12,woo_ceridono,0,0,0,0,0,no se pudo leer robots.txt,0
+2026-12-12,woo_larutaok,200,60,30,0,0,,30
+2026-12-12,woo_ceridono,200,10,1,0,0,,9
 2026-12-12,woo_allende,200,24,5,18,0,,1
-2026-12-12,woo_fiatturin,403,0,0,0,0,HTTP 403 en search=aceite page=1,0
-2026-12-12,odoo_performancelube,200,472,36,331,0,,105
+2026-12-12,woo_fiatturin,200,94,2,25,0,,67
+2026-12-12,odoo_performancelube,200,473,36,332,0,,105
 2026-12-12,presta_motoracing,200,148,12,26,0,,110
 2026-12-12,helix_api,200,8,8,0,0,,0
 2026-12-12,ml_cat,200,4,0,0,0,,0
-2026-12-12,ml,200,0,0,0,0,"token válido pero 0 publicaciones (298 productos encontrados; items: HTTP 403 ×298 ({""status"":403,""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES"",""message"":""At least one policy returned UNAUTHORIZED."",""blocked_by"":""PolicyAgent""}))",0
+2026-12-12,vtex_norauto_envios,200,96,51,0,0,,0
+2026-12-12,sepa,,0,0,0,0,URLError: <urlopen error _ssl.c:1067: The handshake operation timed out>,0
 2026-12-12,macro_302_3_s_originaljes_0_s_17,200,176,176,0,0,,0
 2026-12-12,macro_365_3_ventas_de_ypf_i__20,200,332,332,0,0,,0
 2026-12-12,macro_38_3_anit_1994_m_21,200,382,382,0,0,,0
@@ -1084,3 +1086,5 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-12,macro_series,200,15,15,0,0,,0
 2026-12-12,fx_bcb_ptax,200,8,8,0,0,,0
 2026-12-12,fx_bcra,200,6,6,0,0,,0
+2026-12-12,correo_tarifas,,356,356,0,0,,0
+2026-12-12,casa,,5,4,0,0,fallaron: sepa,0
