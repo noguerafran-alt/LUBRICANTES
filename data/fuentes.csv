@@ -1037,3 +1037,50 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-11,fx_bcra,200,6,6,0,0,,0
 2026-12-11,correo_tarifas,,301,301,0,0,,0
 2026-12-11,casa,,5,5,0,0,,0
+2026-12-12,ypf_gql,200,69,0,0,0,,0
+2026-12-12,vtex_carrefour,200,185,9,114,0,,62
+2026-12-12,vtex_masonline,200,69,36,14,0,,19
+2026-12-12,vtex_easy,200,48,14,0,0,,34
+2026-12-12,vtex_norauto,500,0,0,0,0,HTTP 500 en fq=C:/3/20/ _from=0,0
+2026-12-12,vtex_daytona,200,12,8,0,0,,4
+2026-12-12,vtex_br_pitstop,200,200,6,75,0,,119
+2026-12-12,vtex_br_altese,200,137,5,40,0,,92
+2026-12-12,shopify_datri,200,298,22,3,0,,273
+2026-12-12,tn_lspalermo,200,113,32,2,0,,79
+2026-12-12,tn_spch,200,48,23,9,0,,16
+2026-12-12,tn_rano,200,92,0,90,0,,2
+2026-12-12,tn_olafil,200,58,20,7,0,,31
+2026-12-12,tn_lubrimaster,200,64,37,11,0,,16
+2026-12-12,tn_lubricentrodg,200,10,9,0,0,,1
+2026-12-12,tn_exporepuestos,200,40,7,4,0,,29
+2026-12-12,tn_netrenault,200,23,2,0,0,,21
+2026-12-12,tn_gramaglia,200,12,0,0,0,,12
+2026-12-12,tn_torooils,200,0,0,0,0,"categoria vacia, revisar fq",0
+2026-12-12,tn_comprarmarket,200,16,9,1,0,,6
+2026-12-12,woo_larutaok,0,0,0,0,0,no se pudo leer robots.txt,0
+2026-12-12,woo_ceridono,0,0,0,0,0,no se pudo leer robots.txt,0
+2026-12-12,woo_allende,200,24,5,18,0,,1
+2026-12-12,woo_fiatturin,403,0,0,0,0,HTTP 403 en search=aceite page=1,0
+2026-12-12,odoo_performancelube,200,472,36,331,0,,105
+2026-12-12,presta_motoracing,200,148,12,26,0,,110
+2026-12-12,helix_api,200,8,8,0,0,,0
+2026-12-12,ml_cat,200,4,0,0,0,,0
+2026-12-12,ml,200,0,0,0,0,"token válido pero 0 publicaciones (298 productos encontrados; items: HTTP 403 ×298 ({""status"":403,""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES"",""message"":""At least one policy returned UNAUTHORIZED."",""blocked_by"":""PolicyAgent""}))",0
+2026-12-12,macro_302_3_s_originaljes_0_s_17,200,176,176,0,0,,0
+2026-12-12,macro_365_3_ventas_de_ypf_i__20,200,332,332,0,0,,0
+2026-12-12,macro_38_3_anit_1994_m_21,200,382,382,0,0,,0
+2026-12-12,macro_38_3_aniu_1994_m_27,200,382,382,0,0,,0
+2026-12-12,macro_365_3_ventas_de_ypf__20,200,332,332,0,0,,0
+2026-12-12,macro_302_3_s_tendencirga_0_s_30,200,176,176,0,0,,0
+2026-12-12,macro_11_3_emc_2004_m_25,200,272,272,0,0,,0
+2026-12-12,macro_11_3_isom_2004_m_39,200,272,272,0,0,,0
+2026-12-12,macro_11_3_isd_2004_m_26,200,272,272,0,0,,0
+2026-12-12,macro_453_1_serie_deseada_0_0_24_58,200,129,129,0,0,,0
+2026-12-12,macro_33_2_isac_sin_edad_0_m_23_56,200,177,177,0,0,,0
+2026-12-12,macro_149_1_sor_priado_octu_0_25,200,131,131,0,0,,0
+2026-12-12,macro_148_3_inivelnal_dici_m_26,200,119,119,0,0,,0
+2026-12-12,macro_146_3_itranspnal_dici_m_23,200,119,119,0,0,,0
+2026-12-12,macro_92_2_tipo_cambiion_0_0_21_24,200,8673,8673,0,0,,0
+2026-12-12,macro_series,200,15,15,0,0,,0
+2026-12-12,fx_bcb_ptax,200,8,8,0,0,,0
+2026-12-12,fx_bcra,200,6,6,0,0,,0
