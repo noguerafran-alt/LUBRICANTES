@@ -1067,7 +1067,6 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-12,helix_api,200,8,8,0,0,,0
 2026-12-12,ml_cat,200,4,0,0,0,,0
 2026-12-12,vtex_norauto_envios,200,96,51,0,0,,0
-2026-12-12,sepa,,0,0,0,0,URLError: <urlopen error _ssl.c:1067: The handshake operation timed out>,0
 2026-12-12,macro_302_3_s_originaljes_0_s_17,200,176,176,0,0,,0
 2026-12-12,macro_365_3_ventas_de_ypf_i__20,200,332,332,0,0,,0
 2026-12-12,macro_38_3_anit_1994_m_21,200,382,382,0,0,,0
@@ -1088,6 +1087,7 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-12,fx_bcra,200,6,6,0,0,,0
 2026-12-12,correo_tarifas,,356,356,0,0,,0
 2026-12-12,casa,,5,4,0,0,fallaron: sepa,0
+2026-12-13,ml,200,0,0,0,0,"token válido pero 0 publicaciones (298 productos encontrados; items: HTTP 403 ×298 ({""message"":""At least one policy returned UNAUTHORIZED."",""status"":403,""blocked_by"":""PolicyAgent"",""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES""}))",0
 2026-12-13,ypf_gql,200,69,0,0,0,,0
 2026-12-13,vtex_carrefour,200,185,9,115,0,,61
 2026-12-13,vtex_masonline,200,69,36,14,0,,19
@@ -1111,13 +1111,13 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-13,woo_larutaok,200,60,30,0,0,,30
 2026-12-13,woo_ceridono,200,10,1,0,0,,9
 2026-12-13,woo_allende,200,24,5,18,0,,1
-2026-12-13,woo_fiatturin,403,0,0,0,0,HTTP 403 en search=aceite page=1,0
-2026-12-13,odoo_performancelube,200,472,36,331,0,,105
+2026-12-13,woo_fiatturin,200,94,2,25,0,,67
+2026-12-13,odoo_performancelube,200,473,36,332,0,,105
 2026-12-13,presta_motoracing,200,148,12,26,0,,110
 2026-12-13,helix_api,200,8,8,0,0,,0
 2026-12-13,ml_cat,200,4,0,0,0,,0
-2026-12-13,ml,200,0,0,0,0,"token válido pero 0 publicaciones (298 productos encontrados; items: HTTP 403 ×298 ({""message"":""At least one policy returned UNAUTHORIZED."",""status"":403,""blocked_by"":""PolicyAgent"",""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES""}))",0
 2026-12-13,vtex_norauto_envios,200,48,48,0,0,,0
+2026-12-12,sepa,200,1207,875,0,0,,332
 2026-12-13,macro_302_3_s_originaljes_0_s_17,200,176,176,0,0,,0
 2026-12-13,macro_365_3_ventas_de_ypf_i__20,200,332,332,0,0,,0
 2026-12-13,macro_38_3_anit_1994_m_21,200,382,382,0,0,,0
@@ -1136,3 +1136,5 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-13,macro_series,200,15,15,0,0,,0
 2026-12-13,fx_bcb_ptax,200,7,7,0,0,,0
 2026-12-13,fx_bcra,200,5,5,0,0,,0
+2026-12-13,correo_tarifas,,350,350,0,0,,0
+2026-12-13,casa,,5,5,0,0,,0
