@@ -1240,7 +1240,8 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-15,correo_tarifas,,357,357,0,0,,0
 2026-12-15,casa,,5,5,0,0,,0
 2026-12-15,ml,200,0,0,0,0,"token válido pero 0 publicaciones (298 productos encontrados; items: HTTP 403 ×298 ({""message"":""At least one policy returned UNAUTHORIZED."",""blocked_by"":""PolicyAgent"",""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES"",""status"":403}))",0
-2026-12-16,ypf_gql,200,0,0,0,0,HTTP 200 sin data: <html><head><title>Request Rejected</title></head><body>The requested URL was rejected. Please consult with your adminis,0
+2026-12-16,ml,429,0,0,0,0,products/search HTTP 429,0
+2026-12-16,ypf_gql,200,69,0,0,0,,0
 2026-12-16,vtex_carrefour,200,185,9,115,0,,61
 2026-12-16,vtex_masonline,200,69,36,14,0,,19
 2026-12-16,vtex_easy,200,48,14,0,0,,34
@@ -1263,13 +1264,13 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-16,woo_larutaok,200,60,30,0,0,,30
 2026-12-16,woo_ceridono,200,10,1,0,0,,9
 2026-12-16,woo_allende,200,24,5,18,0,,1
-2026-12-16,woo_fiatturin,403,0,0,0,0,HTTP 403 en search=aceite page=1,0
-2026-12-16,odoo_performancelube,200,472,36,333,0,,103
+2026-12-16,woo_fiatturin,200,94,2,25,0,,67
+2026-12-16,odoo_performancelube,200,473,36,334,0,,103
 2026-12-16,presta_motoracing,200,148,12,26,0,,110
 2026-12-16,helix_api,200,8,8,0,0,,0
 2026-12-16,ml_cat,200,4,0,0,0,,0
-2026-12-16,ml,429,0,0,0,0,products/search HTTP 429,0
 2026-12-16,vtex_norauto_envios,200,24,2,0,0,,0
+2026-12-15,sepa,200,1209,875,0,0,,334
 2026-12-16,macro_302_3_s_originaljes_0_s_17,200,176,176,0,0,,0
 2026-12-16,macro_365_3_ventas_de_ypf_i__20,200,332,332,0,0,,0
 2026-12-16,macro_38_3_anit_1994_m_21,200,382,382,0,0,,0
@@ -1288,3 +1289,5 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-16,macro_series,200,15,15,0,0,,0
 2026-12-16,fx_bcb_ptax,200,7,7,0,0,,0
 2026-12-16,fx_bcra,200,5,5,0,0,,0
+2026-12-16,correo_tarifas,,301,301,0,0,,0
+2026-12-16,casa,,5,5,0,0,,0
