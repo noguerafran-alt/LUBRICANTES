@@ -1240,7 +1240,6 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-15,correo_tarifas,,357,357,0,0,,0
 2026-12-15,casa,,5,5,0,0,,0
 2026-12-15,ml,200,0,0,0,0,"token válido pero 0 publicaciones (298 productos encontrados; items: HTTP 403 ×298 ({""message"":""At least one policy returned UNAUTHORIZED."",""blocked_by"":""PolicyAgent"",""code"":""PA_UNAUTHORIZED_RESULT_FROM_POLICIES"",""status"":403}))",0
-2026-12-16,ml,429,0,0,0,0,products/search HTTP 429,0
 2026-12-16,ypf_gql,200,69,0,0,0,,0
 2026-12-16,vtex_carrefour,200,185,9,115,0,,61
 2026-12-16,vtex_masonline,200,69,36,14,0,,19
@@ -1291,3 +1290,4 @@ fecha,fuente,http,n_items,n_con_precio,n_sin_stock,n_sin_match,error,n_descartad
 2026-12-16,fx_bcra,200,5,5,0,0,,0
 2026-12-16,correo_tarifas,,301,301,0,0,,0
 2026-12-16,casa,,5,5,0,0,,0
+2026-12-16,ml,429,0,0,0,0,products/search HTTP 429,0
